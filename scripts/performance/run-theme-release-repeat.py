@@ -87,18 +87,22 @@ def tap_node(node, label, out):
 
 
 def launch_from_launcher(out):
-    root = wait_for("launcher-home", lambda ns: any(
-        n.attrib.get("package") == "com.miui.home"
-        and n.attrib.get("clickable") == "true"
-        and "NewHu" in node_text(n)
-        for n in ns
-    ), out, 28)
-    icon = next(n for n in root.iter("node")
-                if n.attrib.get("package") == "com.miui.home"
-                and n.attrib.get("clickable") == "true"
-                and "NewHu" in node_text(n))
-    tap_node(icon, "launcher-newhu-icon", out)
-    return wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
+    for page in range(6):
+        root = dump_ui(f"launcher-page-{page + 1}", out)
+        icon = next((n for n in root.iter("node")
+                     if n.attrib.get("package") == "com.miui.home"
+                     and n.attrib.get("clickable") == "true"
+                     and "NewHu" in node_text(n)), None)
+        if icon is not None:
+            tap_node(icon, "launcher-newhu-icon", out)
+            return wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
+        page_label = next((node_text(n) for n in root.iter("node") if "页共" in node_text(n)), "")
+        match = re.search(r"第\s*(\d+)\s*页共\s*(\d+)\s*页", page_label)
+        if match and int(match.group(1)) >= int(match.group(2)):
+            break
+        shell("input", "swipe", "1300", "1600", "200", "1600", "400")
+        time.sleep(0.5)
+    raise RuntimeError("NewHu launcher icon not found on MIUI home screens")
 
 
 def wait_for(label, predicate, out, timeout=28):
