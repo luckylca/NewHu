@@ -229,6 +229,7 @@ def main():
 
     config_source = ROOT / "scripts/performance/configs/android-route-frametimeline.pbtxt"
     config = re.sub(r"duration_ms:\s*\d+", "duration_ms: 65000", config_source.read_text(), count=1)
+    config = re.sub(r"buffers\s*\{\s*size_kb:\s*\d+", "buffers { size_kb: 262144", config, count=1)
     (out / "trace-config.pbtxt").write_text(config)
     trace_name = f"newhu-themeSet-final-{scenario}-{repeat}-{int(time.time())}.pftrace"
     t0 = time.monotonic()
