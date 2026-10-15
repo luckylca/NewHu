@@ -78,6 +78,7 @@ export default function GlassReferenceParityFixture() {
                                 sampling="backdrop"
                                 samplingSource="routeScene"
                                 interactive
+                                materialOverrides={tokens.materials.surface}
                                 style={{ width, height: shape.height, borderRadius: shape.radius }}
                                 placeholderChildren={<View style={{ width, height: shape.height }} />}
                             />

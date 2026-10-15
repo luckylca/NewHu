@@ -41,22 +41,23 @@ shared 1440×840 fixture background, and a comparison script that converts
 embedded screenshot profiles to sRGB before computing metrics. The fixture is
 available at `/dev/glass-reference-parity?preset=capsule|small|long|circle|rect|dialog`.
 
-A real ARM64 Release candidate was installed on Xiaomi 23117RK66C
-(`9ea3b4d2`) and the fixture cold-started without a RuntimeShader error or
-RenderThread crash. The same fixture was also captured in Chrome on that
-device. The first same-device capsule comparison, aligned at native physical
-resolution without resizing, measured glass-ROI MAE about 10.3/255 and SSIM
-about 0.57; this is not a parity result. The body still has visible optical
-differences. Browser and native screenshots carry different page chrome, so
-only the aligned fixture region is measured. Full screenshots and comparison
-images remain under `.perf-runs/liquid-glass-reference-parity/` and are not
-source artifacts.
+A real ARM64 Release candidate (`9a26b801…`) is installed on Xiaomi 23117RK66C
+(`9ea3b4d2`), and same-device Chrome/Android shape fixtures have been compared
+at native physical resolution. Current glass-ROI MAE is 8.15–8.70/255 and SSIM
+is 0.589–0.620 across six shapes. These single capture pairs are far from
+pixel-level parity and do not establish a tolerance.
 
-No acceptance threshold has been asserted from one capture pair. Before a
-parity claim, repeat the reference and native captures to establish each
-renderer’s capture variance, compare each component/shape and motion frame,
-then set the cross-renderer tolerance above those measured floors. The
-required ThemeSet cold/warm/recent 3× Release trace series, real-finger
-validation, component-wide animation parity, and regression pages remain
-outstanding. Do not describe this work as pixel-perfect or complete until
-those measurements pass.
+The ThemeSet cold/warm/recent 3× trace series is complete. Native scroll offset
+continues moving after release, but warm re-entry has substantially more
+120Hz deadline misses. The first Home/Settings regressions also show slow
+presentation during ADB-driven inertia; StorageManagement has one healthy
+synthetic run. These results are not acceptance passes. The exact Release
+measurements, capture paths, APK hash, trace loss checks and outstanding work
+are recorded in
+[`liquid-glass-reference-parity-results.md`](../performance/liquid-glass-reference-parity-results.md).
+
+No true-finger Perfetto capture, repeated capture-variance study, component-wide
+static fixture set, or fixed-time animation comparison has been completed. The
+Home and Settings presentation issue still needs a traced fix and Release
+retest. Do not call this implementation pixel-perfect or complete until those
+measurements pass.

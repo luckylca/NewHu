@@ -146,6 +146,8 @@ def main() -> None:
     ref_np = np.asarray(ref, dtype=np.uint8)
     app_np = np.asarray(app, dtype=np.uint8)
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    ref.save(args.output_dir / "reference-aligned.png")
+    app.save(args.output_dir / "android-aligned.png")
     Image.blend(ref, app, 0.5).save(args.output_dir / "overlay.png")
     heat = np.clip(np.abs(ref_np.astype(np.int16) - app_np.astype(np.int16)).max(axis=2) * 4, 0, 255).astype(np.uint8)
     heat_rgb = np.zeros((*heat.shape, 3), dtype=np.uint8)

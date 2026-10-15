@@ -5,10 +5,14 @@ ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 PAGE="${1:?usage: run-page-frame-timeline.sh PAGE OUTPUT_DIRECTORY}"
 OUT_DIR="${2:?usage: run-page-frame-timeline.sh PAGE OUTPUT_DIRECTORY}"
 ADB_BIN="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
+TRACE_PROCESSOR_BIN="${TRACE_PROCESSOR:-$HOME/.local/share/perfetto/prebuilts/trace_processor_shell-d29864d1ba3b3685}"
 DEVICE_ID="${DEVICE_ID:-9ea3b4d2}"
 APP_ID="${APP_ID:-com.anonymous.NewHu}"
 BENCHMARK_QUERY="${BENCHMARK_QUERY:-}"
 SWIPE_MS="${SWIPE_MS:-10000}"
+FLING_MS="${FLING_MS:-280}"
+FLING_FROM_Y="${FLING_FROM_Y:-2700}"
+FLING_TO_Y="${FLING_TO_Y:-650}"
 INTERACTION_MODE="${INTERACTION_MODE:-scroll}"
 TRACE_DURATION_MS="${TRACE_DURATION_MS:-}"
 TRACE_NAME="newhu-release-${PAGE}-$(basename "$OUT_DIR").pftrace"
@@ -22,7 +26,7 @@ fi
 if [[ "$INTERACTION_MODE" == "idle" ]]; then
   ACTION_DESCRIPTION="no synthetic input; stationary screen for the full trace"
 elif [[ "$INTERACTION_MODE" == "inertia" ]]; then
-  ACTION_DESCRIPTION="three 220ms alternating ADB flings with 3s post-touch settling windows; synthetic input, offset cadence analyzed separately"
+  ACTION_DESCRIPTION="three ${FLING_MS}ms alternating ADB swipes from y=${FLING_FROM_Y} to y=${FLING_TO_Y}, with 3s post-touch windows; synthetic input, offset cadence analyzed separately"
 elif [[ "$INTERACTION_MODE" == "animation-toggle" ]]; then
   ACTION_DESCRIPTION="12 ADB taps; six Reduce UI Animations on/off cycles at (800,565); setting restored to initial value"
 else
@@ -64,7 +68,15 @@ printf 'head=%s\nsource=working-tree-built-as-Release\ndevice=%s\napp=%s\npage=%
   "$(git -C "$ROOT_DIR" rev-parse HEAD)" "$DEVICE_ID" "$APP_ID" "$PAGE" "$uri" "$BENCHMARK_QUERY" "$TRACE_DURATION_MS" "$INTERACTION_MODE" "$ACTION_DESCRIPTION" > "$OUT_DIR/environment.txt"
 RELEASE_APK_PATH="${RELEASE_APK_PATH:-$ROOT_DIR/android/app/build/outputs/apk/release/app-release.apk}"
 if [[ -f "$RELEASE_APK_PATH" ]]; then
-  printf 'release_apk=%s\nrelease_apk_sha256=%s\n' "$RELEASE_APK_PATH" "$(shasum -a 256 "$RELEASE_APK_PATH" | awk '{print $1}')" >> "$OUT_DIR/environment.txt"
+  LOCAL_APK_SHA256="$(shasum -a 256 "$RELEASE_APK_PATH" | awk '{print $1}')"
+  printf 'release_apk=%s\nrelease_apk_sha256=%s\n' "$RELEASE_APK_PATH" "$LOCAL_APK_SHA256" >> "$OUT_DIR/environment.txt"
+  INSTALLED_APK_PATH="$("$ADB_BIN" -s "$DEVICE_ID" shell pm path "$APP_ID" | sed -n '1s/^package://p' | tr -d '\r')"
+  if [[ -n "$INSTALLED_APK_PATH" ]]; then
+    INSTALLED_APK_SHA256="$("$ADB_BIN" -s "$DEVICE_ID" shell sha256sum "$INSTALLED_APK_PATH" | awk '{print $1}')"
+    printf 'installed_apk_path=%s\ninstalled_apk_sha256=%s\nrelease_install_match=%s\n' \
+      "$INSTALLED_APK_PATH" "$INSTALLED_APK_SHA256" \
+      "$([[ "$LOCAL_APK_SHA256" == "$INSTALLED_APK_SHA256" ]] && echo MATCH || echo MISMATCH)" >> "$OUT_DIR/environment.txt"
+  fi
 fi
 git -C "$ROOT_DIR" status --porcelain=v2 --branch > "$OUT_DIR/source-worktree-status.txt"
 shasum -a 256 "$SOURCE_FILE" \
@@ -111,11 +123,11 @@ elif [[ "$INTERACTION_MODE" == "inertia" ]]; then
   printf 'index,gesture,driver,duration_ms,uptime_before,uptime_after,post_touch_wait_ms\n' > "$OUT_DIR/gestures.csv"
   printf 'index,action,driver,uptime_before,uptime_after,post_touch_wait_ms\n' > "$OUT_DIR/action-timeline.csv"
   for index in 1 2 3; do
-    if (( index % 2 == 1 )); then y1=2700; y2=650; else y1=650; y2=2700; fi
+    if (( index % 2 == 1 )); then y1="$FLING_FROM_Y"; y2="$FLING_TO_Y"; else y1="$FLING_TO_Y"; y2="$FLING_FROM_Y"; fi
     uptime_before=$("$ADB_BIN" -s "$DEVICE_ID" shell cat /proc/uptime | awk '{print $1}')
-    "$ADB_BIN" -s "$DEVICE_ID" shell input swipe 720 "$y1" 720 "$y2" 220
+    "$ADB_BIN" -s "$DEVICE_ID" shell input swipe 720 "$y1" 720 "$y2" "$FLING_MS"
     uptime_after=$("$ADB_BIN" -s "$DEVICE_ID" shell cat /proc/uptime | awk '{print $1}')
-    printf '%s,fast-fling,adb-input-swipe,220,%s,%s,%s\n' "$index" "$uptime_before" "$uptime_after" "$POST_TOUCH_WAIT_MS" >> "$OUT_DIR/gestures.csv"
+    printf '%s,fast-fling,adb-input-swipe,%s,%s,%s,%s\n' "$index" "$FLING_MS" "$uptime_before" "$uptime_after" "$POST_TOUCH_WAIT_MS" >> "$OUT_DIR/gestures.csv"
     printf '%s,fast-fling,adb-input-swipe,%s,%s,%s\n' "$index" "$uptime_before" "$uptime_after" "$POST_TOUCH_WAIT_MS" >> "$OUT_DIR/action-timeline.csv"
     sleep "$(awk -v ms="$POST_TOUCH_WAIT_MS" 'BEGIN { printf "%.3f", ms / 1000 }')"
   done
@@ -168,5 +180,10 @@ fi
 "$ADB_BIN" -s "$DEVICE_ID" logcat -d -v time -s ReactNativeJS:I AndroidRuntime:E LiquidGlassPerf:I > "$OUT_DIR/logcat.txt"
 "$ADB_BIN" -s "$DEVICE_ID" pull "/data/misc/perfetto-traces/$TRACE_NAME" "$OUT_DIR/frame-timeline.pftrace" > "$OUT_DIR/perfetto-pull.txt" 2>&1
 python3 "$ROOT_DIR/scripts/performance/analyze-comments-trace.py" "$OUT_DIR" > "$OUT_DIR/analyzer-console.txt"
+if [[ "$INTERACTION_MODE" == "inertia" ]]; then
+  COUNTER_SQL="select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
+  "$TRACE_PROCESSOR_BIN" -Q "$COUNTER_SQL" "$OUT_DIR/frame-timeline.pftrace" > "$OUT_DIR/liquid-glass-counters.csv"
+  python3 "$ROOT_DIR/scripts/performance/analyze-posttouch-windows.py" "$OUT_DIR" > "$OUT_DIR/posttouch-console.txt"
+fi
 
 printf 'Release FrameTimeline artifacts: %s\n' "$OUT_DIR"

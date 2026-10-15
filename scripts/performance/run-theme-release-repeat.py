@@ -13,6 +13,8 @@ SOURCES = [
     "app/themeSet.tsx",
     "app/dev/glass-reference-parity.tsx",
     "scripts/performance/run-theme-release-repeat.py",
+    "scripts/performance/analyze-comments-trace.py",
+    "scripts/performance/analyze-posttouch-windows.py",
     "project/react-native-hyper-ui/src/theme/liquidGlass.ts",
     "project/react-native-hyper-ui/src/components/Switch.tsx",
     "project/react-native-hyper-ui/src/components/Slider.tsx",
@@ -246,8 +248,11 @@ def main():
     (out / "gfxinfo-reset.txt").write_text(shell("dumpsys", "gfxinfo", APP, "reset") + "\n")
 
     config_source = ROOT / "scripts/performance/configs/android-route-frametimeline.pbtxt"
-    config = re.sub(r"duration_ms:\s*\d+", "duration_ms: 65000", config_source.read_text(), count=1)
-    config = re.sub(r"buffers\s*\{\s*size_kb:\s*\d+", "buffers { size_kb: 262144", config, count=1)
+    # Cold launch and theme-switch steps can consume almost 70 seconds on the
+    # target device. Keep every gesture and its released-inertia window inside
+    # one trace; 384 MiB leaves room for the longer capture without wrapping.
+    config = re.sub(r"duration_ms:\s*\d+", "duration_ms: 90000", config_source.read_text(), count=1)
+    config = re.sub(r"buffers\s*\{\s*size_kb:\s*\d+", "buffers { size_kb: 393216", config, count=1)
     (out / "trace-config.pbtxt").write_text(config)
     trace_name = f"newhu-themeSet-final-{scenario}-{repeat}-{int(time.time())}.pftrace"
     t0 = time.monotonic()
@@ -287,18 +292,18 @@ def main():
     (out / "thermal-after.txt").write_text(shell("dumpsys", "thermalservice") + "\n")
     (out / "display-after.txt").write_text(shell("dumpsys", "display") + "\n")
     (out / "end-uptime.txt").write_text(shell("cat", "/proc/uptime") + "\n")
-    time.sleep(max(0, 68 - (time.monotonic() - t0)))
+    time.sleep(max(0, 93 - (time.monotonic() - t0)))
     subprocess.run(ADB + ["pull", f"/data/misc/perfetto-traces/{trace_name}", str(out / "frame-timeline.pftrace")], check=True, timeout=90)
     subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-comments-trace.py"), str(out)], check=True,
                    stdout=(out / "analyzer-console.txt").open("w"), timeout=120)
-    subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-posttouch-windows.py"), str(out)], check=True,
-                   stdout=(out / "posttouch-console.txt").open("w"), timeout=60)
-    sql = "select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
+    sql = "select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
     with (out / "liquid-glass-counters.csv").open("w") as f:
         subprocess.run([str(TP), "-Q", sql, str(out / "frame-timeline.pftrace")], check=True, stdout=f, stderr=subprocess.DEVNULL, timeout=180)
-    sql_summary = "select ct.name,round(min(c.value),3) min_value,round(max(c.value),3) max_value,count(*) samples from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') group by ct.name order by ct.name"
+    sql_summary = "select ct.name,round(min(c.value),3) min_value,round(max(c.value),3) max_value,count(*) samples from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') group by ct.name order by ct.name"
     with (out / "liquid-glass-counter-summary.csv").open("w") as f:
         subprocess.run([str(TP), "-Q", sql_summary, str(out / "frame-timeline.pftrace")], check=True, stdout=f, stderr=subprocess.DEVNULL, timeout=180)
+    subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-posttouch-windows.py"), str(out)], check=True,
+                   stdout=(out / "posttouch-console.txt").open("w"), timeout=60)
     print(f"completed {scenario}-{repeat}: {out}")
 
 if __name__ == "__main__":
