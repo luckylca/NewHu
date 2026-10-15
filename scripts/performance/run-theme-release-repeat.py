@@ -86,6 +86,21 @@ def tap_node(node, label, out):
     time.sleep(0.7)
 
 
+def launch_from_launcher(out):
+    root = wait_for("launcher-home", lambda ns: any(
+        n.attrib.get("package") == "com.miui.home"
+        and n.attrib.get("clickable") == "true"
+        and "NewHu" in node_text(n)
+        for n in ns
+    ), out, 28)
+    icon = next(n for n in root.iter("node")
+                if n.attrib.get("package") == "com.miui.home"
+                and n.attrib.get("clickable") == "true"
+                and "NewHu" in node_text(n))
+    tap_node(icon, "launcher-newhu-icon", out)
+    return wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
+
+
 def wait_for(label, predicate, out, timeout=28):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -119,7 +134,7 @@ def settings_row(nodes):
 
 
 def enter_theme_from_launcher(out):
-    wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
+    launch_from_launcher(out)
     open_route("themeSet")
     root = wait_for("theme-ready", is_theme, out, 24)
     (out / "theme-ready-marker.txt").write_text("ThemeSet title present\n")
@@ -153,7 +168,6 @@ def remove_from_recents(out):
     (out / "recents-dismiss-verified.txt").write_text(f"task bounds={card.attrib.get('bounds')} swipe_x={x} from_y={y0}; NewHu card absent afterward\n")
     shell("input", "keyevent", "KEYCODE_HOME")
     time.sleep(0.6)
-    shell("monkey", "-p", APP, "1")
     return enter_theme_from_launcher(out)
 
 
@@ -241,7 +255,7 @@ def main():
 
     if scenario == "cold":
         shell("am", "force-stop", APP)
-        shell("monkey", "-p", APP, "1")
+        shell("input", "keyevent", "KEYCODE_HOME")
         enter_theme_from_launcher(out)
     elif scenario == "warm":
         enter_theme_warm(out)
