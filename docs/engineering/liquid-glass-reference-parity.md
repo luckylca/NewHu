@@ -1,0 +1,62 @@
+# Liquid Glass reference parity work
+
+## Fixed reference versions
+
+| Source | Commit | License observed in the checkout | Use in NewHu |
+|---|---|---|---|
+| `martin65536/liquid-glass-webgl` | `0b90f9fc1cea8c7e59825f9aff1cbb96674b5b80` | AGPL-3.0 in `LICENSE` and package metadata; README/GitHub metadata conflict and say Apache-2.0 | Black-box visual and behavior reference; no source files copied |
+| `Kyant0/AndroidLiquidGlass` | `65ab177e90e5c1d8c62e70cf7755841982da65f6` | Apache-2.0 | API/optics cross-check |
+| `Kyant0/Shapes` | `ad83e4ad9ca6219cb0091fdc75d9b349865bf12b` (1.2.1) | Apache-2.0 | G2 corner solver adapted in `G2RoundedRectangle.kt`; license retained |
+
+## Optical and rendering matrix
+
+| Concern | Pinned WebGL reference | Previous NewHu renderer | Current reference path | Remaining verification |
+|---|---|---|---|---|
+| Outline | Three cubic G2 segments per corner; the shape mask and blurred stroke use the same path; refraction distance can use a separate SDF path | Circular rounded-rectangle SDF and `Path.addRoundRect` | Apache-attributed G2 path plus AGSL nearest-point distance to its three cubic segments; ordinary rectangular areas use the analytic rounded-rect SDF | Verify path and SDF alignment on every fixture shape; no parity claim yet |
+| Refraction | `circleMap(x)=1-sqrt(1-x²)`; depth from the negative shape distance; the reference uses its rounded-rect gradient for direction; source coordinate is `screenCoord + amount*gradient` | Height-field bend plus secondary body distortion, or the unrelated SDF scale lens | Independent `referenceParity` AGSL branch; G2 distance controls depth, rounded-rect gradient controls direction, signed dp converts to physical px | Signed displacement and sample origin still require pixel calibration |
+| Dispersion | Seven samples at `+1,+2/3,+1/3,0,-1/3,-2/3,-1`; channel-specific weighted accumulation and mean alpha | Three-channel RGB approximation | Seven backdrop reads, reference channel weights, then the reference saturation matrix | Confirm source color-space and premultiplied input behavior across fixture colors |
+| Blur/color | The element path samples a Gaussian-disc backdrop blur (the renderer also has cached/preblur paths); the fixture disables Kawase blur; color controls follow the samples | Android `RenderEffect` blur and a ColorMatrix prep | Android backdrop blur effect followed by exact reference saturation/brightness/contrast matrix, then tint | Kernel/API differences remain; compare against same-device Chrome fixture |
+| Tint/surface | Hue blend, then tint SrcOver at `0.75 * alpha`, then optional surface overlay | One native tint/color path | Separate Hue tint and surface-color uniforms in AGSL | Component palette mapping and output still need visual calibration |
+| Highlight | Independent blurred stroke mask; Default uses Plus with `pow(abs(dot(gradient,light)),falloff)`, Ambient uses SrcOver with light/dark hemispheres, Plain uses an even Plus stroke | Highlight/Fresnel/specular combined into the body shader or Canvas rim | Separate RenderNode/RuntimeShader pass; rounded-rect gradient, analytic Gaussian integral over the centered stroke, and three selectable modes | Same-device capsule metrics are still far from pixel tolerance; test unequal radii and all styles |
+| Shadows | Separate outer Gaussian shadow and clipped, offset inner-shadow mask | Simplified in-body edge darkening or SDF-scale approximation | Separate outer/inner RenderNode shader passes exist; they use analytic distance falloff and are not yet validated against all reference masks | Verify blend alpha, offsets, radius semantics, and shape clipping before using as a parity pass |
+| Motion | Closed-form damped springs, 20-sample/100ms linear-regression velocity tracking, component-specific damping/stiffness and gesture mapping | Controller press spring and per-component Reanimated handlers | Native press spring retains a closed-form solver; switch/slider/tab movement still uses their current Reanimated state machines | Full press/drag/release parameter and velocity parity remains unimplemented |
+| Composition | Body, rim, inner shadow and outer shadow composite independently | Existing provider/consumer RenderNode path | Same Android provider, consumer, `oneShotPassThrough` and `routeScene`; new renderer is selected through `GlassOpticsModel` | Verify no RenderNode loop, source-position drift, or page regression |
+
+## Implementation boundary
+
+`HEIGHT_FIELD` and `SDF_SCALE_LENS` remain available. `REFERENCE_PARITY` is a
+separate native renderer selection; it uses the existing provider recording,
+consumer bounds, route-scene sample origin, and ordinary React Native draw path.
+The scroll coordinator and recorder are not replaced.
+
+The WebGL shader source is not copied into NewHu. The G2 control-point solver is
+adapted from Shapes under Apache-2.0 with attribution and a license copy. The
+reference repository's AGPL/Apache metadata conflict is recorded in
+`project/react-native-liquid-glass/THIRD_PARTY_NOTICES.md`.
+
+## Status
+
+The branch contains the native optical branch, component profile mapping, a
+shared 1440×840 fixture background, and a comparison script that converts
+embedded screenshot profiles to sRGB before computing metrics. The fixture is
+available at `/dev/glass-reference-parity?preset=capsule|small|long|circle|rect|dialog`.
+
+A real ARM64 Release candidate was installed on Xiaomi 23117RK66C
+(`9ea3b4d2`) and the fixture cold-started without a RuntimeShader error or
+RenderThread crash. The same fixture was also captured in Chrome on that
+device. The first same-device capsule comparison, aligned at native physical
+resolution without resizing, measured glass-ROI MAE about 10.3/255 and SSIM
+about 0.57; this is not a parity result. The body still has visible optical
+differences. Browser and native screenshots carry different page chrome, so
+only the aligned fixture region is measured. Full screenshots and comparison
+images remain under `.perf-runs/liquid-glass-reference-parity/` and are not
+source artifacts.
+
+No acceptance threshold has been asserted from one capture pair. Before a
+parity claim, repeat the reference and native captures to establish each
+renderer’s capture variance, compare each component/shape and motion frame,
+then set the cross-renderer tolerance above those measured floors. The
+required ThemeSet cold/warm/recent 3× Release trace series, real-finger
+validation, component-wide animation parity, and regression pages remain
+outstanding. Do not describe this work as pixel-perfect or complete until
+those measurements pass.

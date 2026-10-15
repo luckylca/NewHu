@@ -215,6 +215,7 @@ export default function RootLayout() {
 								<Stack.Screen name="dev/performance-benchmark" options={{ title: 'Hyper UI Performance Benchmark' }} />
 								<Stack.Screen name="dev/local-glass-benchmark" options={{ title: 'Local Glass Performance Benchmark' }} />
 								<Stack.Screen name="dev/glass-lens" options={{ title: 'Glass Lens Debug' }} />
+								<Stack.Screen name="dev/glass-reference-parity" options={{ title: 'Glass Reference Parity Fixture' }} />
 								<Stack.Screen name="dev/hyper-glow" options={{ title: '动态柔光预览' }} />
 								</Stack.Protected>
 								</Stack>

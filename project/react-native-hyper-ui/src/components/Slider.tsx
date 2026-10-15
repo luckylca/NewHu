@@ -14,6 +14,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     runOnJS,
     useAnimatedStyle,
+    useDerivedValue,
     useSharedValue,
     withSpring,
     withTiming,
@@ -71,6 +72,7 @@ export const Slider = memo(function Slider({
     const progress = useSharedValue(initialFraction);
     const currentValue = useSharedValue(clampedValue);
     const active = useSharedValue(0);
+    const glassPressProgress = useDerivedValue(() => withSpring(active.value, { damping: 2 * Math.sqrt(1000), stiffness: 1000, mass: 1 }));
     const startX = useSharedValue(0);
     const startY = useSharedValue(0);
     const activated = useSharedValue(0);
@@ -315,6 +317,24 @@ export const Slider = memo(function Slider({
                             positioning="inFlow"
                             sampling="local"
                             pointerEvents="none"
+                            opticalProgress={glassPressProgress}
+                            materialOverrides={{
+                                referenceInteractionProfile: 'slider',
+                                referenceHighlightStyle: 'ambient',
+                                radius: 12,
+                                blurRadius: 8,
+                                refractionHeight: 10,
+                                refractionAmount: -14,
+                                saturation: 1,
+                                chromaticAberration: 1,
+                                highlightAlpha: 1,
+                                highlightWidth: 0.5 / 1.5,
+                                innerShadowStrength: 0.15,
+                                shadowOpacity: 0.05,
+                                shadowRadius: 4,
+                                shadowOffsetY: 4 / 6,
+                                surfaceColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+                            }}
                             style={{ width: knobRadius * 2, height: knobRadius * 2, borderRadius: knobRadius }}
                         />
                     ) : null}

@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import React, { useCallback } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
+import { GlassSurface } from '@newhu/react-native-liquid-glass';
 
 /**
  * Design System Switch — self-drawn (not the RN system switch).
@@ -29,15 +30,20 @@ export interface AppSwitchProps {
     interactive?: boolean;
 }
 
-const THUMB_TRAVEL = 21; // 25 - 4
-const DRAG_HALF = 10.5; // 21 / 2 — half-way snap threshold
+const LEGACY_THUMB_TRAVEL = 21; // 25 - 4
 const SCALE_HOVER_PRESS = 1.127;
 
 export const Switch = React.memo(function Switch({ value = false, onValueChange, disabled = false, interactive = true }: AppSwitchProps) {
     const theme = useTheme();
     const reducedMotion = useReducedMotionPreference();
     const c = theme.components.switch;
-    const thumbInset = (c.height - c.thumbSize) / 2;
+    const referenceGlass = theme.name === 'liquidGlass';
+    const trackWidth = referenceGlass ? 64 : c.width;
+    const thumbWidth = referenceGlass ? 40 : c.thumbSize;
+    const thumbHeight = referenceGlass ? 24 : c.thumbSize;
+    const thumbInset = (c.height - thumbHeight) / 2;
+    const thumbTravel = referenceGlass ? trackWidth - thumbWidth - 4 : LEGACY_THUMB_TRAVEL;
+    const dragHalf = thumbTravel / 2;
 
     const pressed = useSharedValue(0);
     const dragging = useSharedValue(0);
@@ -49,7 +55,7 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
     const lastTranslationX = useSharedValue(0);
 
     const checked = value;
-    const baseX = checked ? THUMB_TRAVEL : 0;
+    const baseX = checked ? thumbTravel : 0;
 
     const toggle = useCallback(() => {
         if (disabled) return;
@@ -57,7 +63,11 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
     }, [disabled, onValueChange, checked]);
 
     // ---- track color (spring-driven) ----
-    const trackTarget = disabled
+    const trackTarget = referenceGlass
+        ? checked
+            ? (theme.dark ? '#30D158' : '#34C759')
+            : (theme.dark ? 'rgba(120,120,128,0.36)' : 'rgba(120,120,120,0.2)')
+        : disabled
         ? checked
             ? theme.colors.disabledPrimary
             : theme.colors.disabledSecondary
@@ -111,12 +121,12 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
             if (Math.abs(change) > 3) didDrag.value = 1;
             rawDrag.value += change / 2;
             dragOffset.value = checked
-                ? Math.max(-THUMB_TRAVEL, Math.min(0, rawDrag.value))
-                : Math.max(0, Math.min(THUMB_TRAVEL, rawDrag.value));
+                ? Math.max(-thumbTravel, Math.min(0, rawDrag.value))
+                : Math.max(0, Math.min(thumbTravel, rawDrag.value));
         })
         .onFinalize(() => {
             const wasDrag = didDrag.value === 1;
-            const snapped = Math.abs(dragOffset.value) > DRAG_HALF;
+            const snapped = Math.abs(dragOffset.value) > dragHalf;
             pressed.value = 0;
             dragging.value = 0;
             didDrag.value = 0;
@@ -147,7 +157,7 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
             pointerEvents={interactive ? 'auto' : 'none'}
             style={[
                 {
-                    width: c.width,
+                    width: trackWidth,
                     height: c.height,
                     borderRadius: theme.radius.full,
                     justifyContent: 'center',
@@ -161,14 +171,43 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
                         position: 'absolute',
                         top: thumbInset,
                         left: thumbInset,
-                        width: c.thumbSize,
-                        height: c.thumbSize,
-                        borderRadius: c.thumbSize / 2,
-                        backgroundColor: thumbColor,
+                        width: thumbWidth,
+                        height: thumbHeight,
+                        borderRadius: thumbHeight / 2,
+                        backgroundColor: referenceGlass ? 'transparent' : thumbColor,
                     },
                     thumbStyle,
                 ]}
-            />
+            >
+                {referenceGlass ? (
+                    <GlassSurface
+                        variant="control"
+                        positioning="inFlow"
+                        sampling="backdrop"
+                        interactive={!disabled}
+                        pointerEvents="auto"
+                        materialOverrides={{
+                            opticsModel: 'referenceParity',
+                            referenceHighlightStyle: 'ambient',
+                            referenceInteractionProfile: 'toggle',
+                            radius: 12,
+                            blurRadius: 8,
+                            refractionHeight: 5,
+                            refractionAmount: -10,
+                            saturation: 1,
+                            chromaticAberration: 1,
+                            highlightAlpha: 1,
+                            highlightWidth: 0.5 / 1.5,
+                            innerShadowStrength: 0.15,
+                            shadowOpacity: 0.05,
+                            shadowRadius: 4,
+                            shadowOffsetY: 4 / 6,
+                            surfaceColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+                        }}
+                        style={{ position: 'absolute', left: 0, top: 0, width: thumbWidth, height: thumbHeight, borderRadius: thumbHeight / 2 }}
+                    />
+                ) : null}
+            </Animated.View>
             {!checked ? (
                 <Animated.View
                     pointerEvents="none"
