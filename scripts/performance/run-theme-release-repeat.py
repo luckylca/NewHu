@@ -12,6 +12,7 @@ TP = pathlib.Path(os.environ.get("TRACE_PROCESSOR", str(pathlib.Path.home() / ".
 SOURCES = [
     "app/themeSet.tsx",
     "app/dev/glass-reference-parity.tsx",
+    "scripts/performance/run-theme-release-repeat.py",
     "project/react-native-hyper-ui/src/theme/liquidGlass.ts",
     "project/react-native-hyper-ui/src/components/Switch.tsx",
     "project/react-native-hyper-ui/src/components/Slider.tsx",
@@ -95,6 +96,14 @@ def wait_for(label, predicate, out, timeout=28):
     raise RuntimeError(f"Timed out waiting for {label}")
 
 
+def open_route(route):
+    # Use Android's registered Expo deep link for deterministic route entry.
+    # The ThemeSet workload itself is driven by ADB gestures and checked
+    # against native scroll callbacks and FrameTimeline.
+    shell("am", "start", "-a", "android.intent.action.VIEW", "-d", f"newhu://{route}")
+    time.sleep(0.7)
+
+
 def is_theme(nodes):
     return any("主题设置" in node_text(n) for n in nodes)
 
@@ -110,37 +119,18 @@ def settings_row(nodes):
 
 
 def enter_theme_from_launcher(out):
-    root = wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
-    deadline = time.monotonic() + 24
-    profile = settings_row(list(root.iter("node")))
-    while profile is None and time.monotonic() < deadline:
-        if any("搜索知乎内容" in node_text(n) for n in root.iter("node")):
-            shell("input", "tap", "895", "3105")
-            time.sleep(0.9)
-        root = dump_ui("profile", out)
-        profile = settings_row(list(root.iter("node")))
-        if profile is None:
-            time.sleep(0.3)
-    if profile is None:
-        raise RuntimeError("Profile/Settings row not found after app launch")
-    tap_node(profile, "settings-row", out)
-    root = wait_for("settings-page", lambda ns: theme_row(ns) is not None, out, 24)
-    tap_node(theme_row(list(root.iter("node"))), "theme-row", out)
+    wait_for("launcher-start", lambda ns: any(n.attrib.get("package") == APP for n in ns), out, 28)
+    open_route("themeSet")
     root = wait_for("theme-ready", is_theme, out, 24)
     (out / "theme-ready-marker.txt").write_text("ThemeSet title present\n")
     return root
 
 
 def enter_theme_warm(out):
-    root = dump_ui("warm-start", out)
-    if is_theme(list(root.iter("node"))):
-        shell("input", "keyevent", "KEYCODE_BACK")
-        time.sleep(0.7)
-        root = wait_for("warm-settings", lambda ns: theme_row(ns) is not None, out, 15)
-    row = theme_row(list(root.iter("node")))
-    if row is None:
-        raise RuntimeError("Warm reentry did not begin at ThemeSet or Settings")
-    tap_node(row, "warm-theme-row", out)
+    dump_ui("warm-start", out)
+    # Unmount and remount ThemeSet without ending the current app process.
+    open_route("settings")
+    open_route("themeSet")
     return wait_for("theme-ready", is_theme, out, 20)
 
 
