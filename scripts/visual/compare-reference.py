@@ -95,6 +95,46 @@ def edge_f1(reference: np.ndarray, actual: np.ndarray) -> float:
     return 2 * precision * recall / max(precision + recall, 1e-12)
 
 
+def effect_mask(image: np.ndarray, backdrop: np.ndarray, threshold: int) -> np.ndarray:
+    delta = np.abs(image.astype(np.int16) - backdrop.astype(np.int16))
+    return delta.max(axis=2) > threshold
+
+
+def effect_mask_metrics(reference: np.ndarray, actual: np.ndarray) -> dict[str, float | int]:
+    intersection = np.logical_and(reference, actual).sum()
+    union = np.logical_or(reference, actual).sum()
+    ref_edge = reference & ~erode3x3(reference)
+    app_edge = actual & ~erode3x3(actual)
+    precision = float((app_edge & dilate3x3(ref_edge)).sum()) / max(int(app_edge.sum()), 1)
+    recall = float((ref_edge & dilate3x3(app_edge)).sum()) / max(int(ref_edge.sum()), 1)
+    return {
+        "reference_changed_pixels": int(reference.sum()),
+        "android_changed_pixels": int(actual.sum()),
+        "changed_region_iou": float(intersection / max(union, 1)),
+        "changed_region_boundary_f1_tolerance_1px": float(
+            2 * precision * recall / max(precision + recall, 1e-12)
+        ),
+    }
+
+
+def dilate3x3(mask: np.ndarray) -> np.ndarray:
+    padded = np.pad(mask, 1)
+    result = np.zeros_like(mask)
+    for y in range(3):
+        for x in range(3):
+            result |= padded[y:y + mask.shape[0], x:x + mask.shape[1]]
+    return result
+
+
+def erode3x3(mask: np.ndarray) -> np.ndarray:
+    padded = np.pad(mask, 1)
+    result = np.ones_like(mask)
+    for y in range(3):
+        for x in range(3):
+            result &= padded[y:y + mask.shape[0], x:x + mask.shape[1]]
+    return result
+
+
 def metrics(reference: Image.Image, actual: Image.Image) -> dict[str, float]:
     x = np.asarray(reference.convert("RGB"), dtype=np.uint8)
     y = np.asarray(actual.convert("RGB"), dtype=np.uint8)
@@ -134,6 +174,28 @@ def main() -> None:
     parser.add_argument("--android-rect", type=parse_rect)
     parser.add_argument("--glass-roi", type=parse_rect, help="x,y,width,height in the aligned crop")
     parser.add_argument("--backdrop-roi", type=parse_rect, help="control ROI outside the glass in the aligned crop")
+    parser.add_argument(
+        "--source-backdrop",
+        type=Path,
+        help="unaltered fixture background image used to measure the changed-region mask",
+    )
+    parser.add_argument(
+        "--mask-delta-threshold",
+        type=int,
+        default=2,
+        help="channel delta above which a pixel is considered changed (default: 2; diagnostic only)",
+    )
+    parser.add_argument(
+        "--require-backdrop-match",
+        action="store_true",
+        help="fail unless a control ROI outside the glass matches within the configured MAE",
+    )
+    parser.add_argument(
+        "--max-backdrop-mae",
+        type=float,
+        default=1.0,
+        help="maximum RGB MAE (0..255) for the backdrop control ROI (default: 1.0)",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
@@ -143,6 +205,10 @@ def main() -> None:
     app = crop(android_image, args.android_rect)
     if ref.size != app.size:
         raise SystemExit(f"aligned crops must have identical dimensions; got reference={ref.size}, Android={app.size}; no resizing is performed")
+    if args.require_backdrop_match and args.backdrop_roi is None:
+        raise SystemExit("--require-backdrop-match requires --backdrop-roi")
+    if args.source_backdrop and args.glass_roi is None:
+        raise SystemExit("--source-backdrop requires --glass-roi")
     ref_np = np.asarray(ref, dtype=np.uint8)
     app_np = np.asarray(app, dtype=np.uint8)
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -163,10 +229,47 @@ def main() -> None:
     }
     if args.glass_roi:
         result["glass_roi"] = metrics(crop(ref, args.glass_roi), crop(app, args.glass_roi))
+    if args.source_backdrop:
+        source, source_profile = load_srgb(args.source_backdrop)
+        source = crop(source, args.reference_rect)
+        if source.size != ref.size:
+            raise SystemExit(
+                f"source backdrop must align with the reference crop; got source={source.size}, reference={ref.size}"
+            )
+        ref_glass = np.asarray(crop(ref, args.glass_roi), dtype=np.uint8)
+        app_glass = np.asarray(crop(app, args.glass_roi), dtype=np.uint8)
+        source_glass = np.asarray(crop(source, args.glass_roi), dtype=np.uint8)
+        ref_mask = effect_mask(ref_glass, source_glass, args.mask_delta_threshold)
+        app_mask = effect_mask(app_glass, source_glass, args.mask_delta_threshold)
+        result["changed_region_mask"] = {
+            **effect_mask_metrics(ref_mask, app_mask),
+            "channel_delta_threshold": args.mask_delta_threshold,
+            "reference_backdrop_profile": source_profile,
+        }
+        Image.fromarray((ref_mask * 255).astype(np.uint8), mode="L").save(
+            args.output_dir / "reference-effect-mask.png"
+        )
+        Image.fromarray((app_mask * 255).astype(np.uint8), mode="L").save(
+            args.output_dir / "android-effect-mask.png"
+        )
+        mask_overlay = np.zeros((*ref_mask.shape, 3), dtype=np.uint8)
+        mask_overlay[ref_mask, 0] = 255
+        mask_overlay[app_mask, 1] = 255
+        mask_overlay[app_mask, 2] = 255
+        Image.fromarray(mask_overlay, mode="RGB").save(args.output_dir / "effect-mask-overlay.png")
     if args.backdrop_roi:
         result["backdrop_control_roi"] = metrics(crop(ref, args.backdrop_roi), crop(app, args.backdrop_roi))
+    if args.require_backdrop_match:
+        control_mae = result["backdrop_control_roi"]["mae_rgb_0_255"]
+        result["backdrop_control_pass"] = control_mae <= args.max_backdrop_mae
+        result["max_backdrop_mae"] = args.max_backdrop_mae
     (args.output_dir / "metrics.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
+    if args.require_backdrop_match and not result["backdrop_control_pass"]:
+        raise SystemExit(
+            f"backdrop control MAE {control_mae:.4f} exceeds "
+            f"the allowed {args.max_backdrop_mae:.4f}; glass metrics are not valid"
+        )
 
 
 if __name__ == "__main__":

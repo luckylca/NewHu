@@ -12,7 +12,7 @@ claim pixel parity or a successful performance acceptance.
   `65ab177e90e5c1d8c62e70cf7755841982da65f6` (Apache-2.0).
 - G2 control-point solver: `Kyant0/Shapes` at
   `ad83e4ad9ca6219cb0091fdc75d9b349865bf12b` (Apache-2.0).
-- Release APK SHA-256: `9a26b8017c044b22f34d7f0849ee8b396c625aba548591c1ad7887d35369ce3a`.
+- Current Release APK SHA-256: `e8287896908f0e9f3a7e8e0547811108f9b3773bfb3ab92bac6101558383401e`.
 - Device: Xiaomi 23117RK66C, Android 16, 1440×3200, active display mode 120Hz,
   ADB serial `9ea3b4d2`.
 - The local APK and installed base APK hashes matched on every recorded run.
@@ -25,27 +25,42 @@ from the Apache-2.0 Shapes code with attribution. The licensing note remains in
 
 ## Static device comparison
 
-The temporary WebGL fixture used the pinned renderer, enabled its continuous
-SDF path, and supplied the same material token, fixture background and physical
-shape dimensions as the NewHu Release fixture. Captures were aligned at 1440×840
-physical pixels, converted from embedded profiles to sRGB, and compared without
-resizing or blur-based alignment. Only the glass ROI is scored. The browser and
-Android screenshots were made on the same device; page chrome is excluded.
+The earlier `release-fixtures-v3` and `static-release-e828` score tables are
+invalid because their outside-glass backdrop did not match the common source
+image (control MAE was about 7/255), so those numbers cannot isolate shader
+error. Separately, a later warm preset deep link sometimes changed the route
+label while the backdrop Consumer showed only a translucent outline. The new
+capture harness cold-starts each preset and rejects captures without an active
+optical sample.
 
-| Shape | MAE / 255 | SSIM | 1px edge F1 |
-|---|---:|---:|---:|
-| Small capsule | 8.522 | 0.6197 | 0.8241 |
-| Long capsule | 8.437 | 0.5991 | 0.7845 |
-| Circle | 8.233 | 0.6097 | 0.8084 |
-| Rounded rectangle | 8.179 | 0.5891 | 0.7703 |
-| Dialog | 8.700 | 0.5898 | 0.7638 |
-| Wide capsule | 8.148 | 0.5942 | 0.7785 |
+The corrected fixture uses the pinned WebGL commit, continuous G2 SDF, shared
+background PNG, matching physical shape dimensions, and the ARM64 `e828` Release.
+Each Android preset was force-stopped and cold-started independently, then
+captured after 4.5 seconds. Both renderers were captured on `9ea3b4d2` at
+1440×840 physical pixels. Embedded screenshot profiles were converted to sRGB;
+no image rescaling or blur alignment was applied. The comparison script requires
+an outside-glass backdrop ROI to have MAE ≤1.0; all six runs measured 0.0113.
 
-These are single capture pairs, not repeated variance measurements, and they are
-well short of pixel-level parity. The difference heatmaps show residuals inside
-the body as well as at the edge. Current comparison images and metrics are in
-`.perf-runs/liquid-glass-reference-parity/release-fixtures-v3/compare-device-g2-{shape}/`.
-No acceptance tolerance has been selected from these results.
+| Shape | Glass MAE / 255 | PSNR | SSIM | Changed-region IoU | 1px changed-boundary F1 |
+|---|---:|---:|---:|---:|---:|
+| Small capsule | 2.653 | 34.30 dB | 0.94585 | 0.99870 | 0.91830 |
+| Long capsule | 2.789 | 34.79 dB | 0.93476 | 0.99922 | 0.92406 |
+| Circle | 2.445 | 34.71 dB | 0.94665 | 0.99711 | 0.86356 |
+| Rounded rectangle | 2.758 | 34.79 dB | 0.93069 | 0.99629 | 0.86760 |
+| Dialog | 3.572 | 32.11 dB | 0.89696 | 0.99731 | 0.85116 |
+| Wide capsule | 2.653 | 34.88 dB | 0.93583 | 0.99565 | 0.85438 |
+
+The changed-region mask marks pixels whose maximum channel difference from the
+shared source background exceeds 2/255. Its IoU and boundary F1 describe where
+the rendered glass changes the background; they are diagnostic geometry
+measures, not pixel-error tolerances. The corrected glass residual is lower
+than the invalid captures, but pixel/animation parity is still not accepted.
+Small-capsule Android captures repeated three times were bit-identical in the
+glass ROI and produced the same MAE/SSIM each time. This measures Android
+capture repeatability only; WebGL capture variance is not yet measured. WebGL
+images, Android images, overlays, heatmaps, effect masks, manifests and metrics
+are under `.perf-runs/liquid-glass-reference-parity/fixed-input/shape-matrix/`.
+The manifest records the reference and Release APK hashes plus source SHA-256s.
 
 ## ThemeSet Release scroll windows
 
@@ -110,8 +125,8 @@ still required before assigning the cause to the optical shader.
 
 ## Remaining acceptance work
 
-- Repeat reference and Android static captures to measure per-renderer capture
-  variance, then establish an objective tolerance.
+- Repeat WebGL captures to measure reference-renderer variance, then establish
+  an objective acceptance tolerance from paired runs.
 - Add comparable fixtures and image sequences for Buttons, Toggle, Slider,
   Bottom Tabs, Dialog and Sheet. Current static fixtures test shapes, not those
   production components.
@@ -137,21 +152,10 @@ completed successfully. The local APK and the installed package's pulled
 `base.apk` both hash to
 `e8287896908f0e9f3a7e8e0547811108f9b3773bfb3ab92bac6101558383401e`.
 
-The interactive optical overlay is inactive at rest, so the six idle static
-fixture comparisons were recaptured against this build. Their metrics were
-unchanged from the v8 baseline; this is not evidence that the new interaction
-matches the WebGL animation. The current aligned images, overlays, heatmaps,
-and JSON metrics are in
-`.perf-runs/liquid-glass-reference-parity/release-interaction-v3/static-release-e828/compare-{small,long,circle,rect,dialog,capsule}/`.
-
-| Shape | MAE / 255 | SSIM | 1px edge F1 |
-|---|---:|---:|---:|
-| Small capsule | 7.553 | 0.73279 | 0.71805 |
-| Long capsule | 7.680 | 0.70982 | 0.55186 |
-| Circle | 7.713 | 0.72649 | 0.64192 |
-| Rounded rectangle | 7.831 | 0.70056 | 0.43609 |
-| Dialog | 8.215 | 0.67879 | 0.44297 |
-| Wide capsule | 7.739 | 0.70663 | 0.52382 |
+The earlier six idle metrics in this section came from warm preset deep links
+and are invalid because some captures had no active optical sample. Use the
+corrected cold-start matrix in “Static device comparison” above. The interaction
+Release does not yet have fixed-time animation parity evidence.
 
 One actual Slider debug page interaction used ADB-generated touchscreen input
 from inside the track (not the left system-gesture edge). The displayed
@@ -280,7 +284,7 @@ counts and p95 intervals remain inconsistent with sustained 120Hz. Warm
 re-entry is the weakest entry path. ThemeSet does not pass the performance
 criterion.
 
-### Current Release static shape captures
+### Rejected earlier static shape captures
 
 Cold-mounted NewHu fixtures were captured separately for small capsule, long
 capsule, circle, rounded rectangle, dialog and wide capsule. Each Android
@@ -299,13 +303,13 @@ overlay and absolute-error heatmap for each shape are in
 | Dialog | 8.215 | 27.796dB | 0.67879 | 0.44297 |
 | Wide capsule | 7.739 | 28.528dB | 0.70663 | 0.52382 |
 
-The interior and boundary residuals are still large; no pixel-parity tolerance
-is met or claimed. The v3 report did not preserve its exact ROI coordinates, so
-these measurements are a new baseline rather than a directly comparable
-improvement claim. One same-process deep-link transition showed an optical
-region from the preceding fixture size alongside the resized Dialog. A cold
-mount produced the full Dialog sampling area; the transition behavior remains
-unisolated and sequential deep-link captures are not used as static pairs.
+These values are retained only as historical records. Their outside-glass
+backdrop control did not match the shared source fixture (about 7/255 MAE), so
+the interior and boundary residuals mix source-image mismatch with renderer
+error. They are invalid for optical comparison and are superseded by the
+controlled cold-start matrix in “Static device comparison” above. A separate
+warm deep-link check also exposed a missing-sample state; the capture harness
+now rejects captures without an active optical sample.
 
 ### Current Release page checks
 

@@ -48,11 +48,18 @@ its value spring settles. This is only an interaction implementation slice;
 it has not been compared frame-by-frame with the reference, and it does not
 complete the component-specific Toggle, tab, dialog, or sheet behaviors.
 
-A real ARM64 Release candidate (`9a26b801…`) is installed on Xiaomi 23117RK66C
-(`9ea3b4d2`), and same-device Chrome/Android shape fixtures have been compared
-at native physical resolution. Current glass-ROI MAE is 8.15–8.70/255 and SSIM
-is 0.589–0.620 across six shapes. These single capture pairs are far from
-pixel-level parity and do not establish a tolerance.
+The ARM64 `e828` Release (`e8287896…`) is installed on Xiaomi 23117RK66C
+(`9ea3b4d2`). A corrected cold-start fixture matrix now compares six shapes at
+native physical resolution with a passing outside-glass backdrop control. Glass
+ROI MAE is 2.45–3.57/255 and SSIM is 0.897–0.947. Earlier tables with MAE near
+8 are invalid because the outside-glass backdrop control differed from the
+fixture by about 7/255 MAE, so those comparisons could not isolate the glass
+renderer. Separately, later warm preset deep links sometimes changed the route
+label while the Consumer showed only a translucent outline. The corrected cold
+captures reject that missing-sample state, but still do not establish pixel
+parity or an acceptance tolerance.
+Details and captured artifacts are indexed in
+[`liquid-glass-reference-parity-results.md`](../performance/liquid-glass-reference-parity-results.md).
 
 The ThemeSet cold/warm/recent 3× trace series is complete. Native scroll offset
 continues moving after release, but warm re-entry has substantially more
