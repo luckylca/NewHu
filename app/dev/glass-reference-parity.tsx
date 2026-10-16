@@ -1,8 +1,9 @@
 import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource } from '@newhu/react-native-liquid-glass';
-import type { GlassTokens } from '@newhu/react-native-liquid-glass';
+import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useMemo } from 'react';
-import { ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { ImageBackground, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { useTheme } from '@/src/ui/theme';
 
 const FIXTURE_HEIGHT = 240;
@@ -19,9 +20,25 @@ type FixturePreset = keyof typeof PRESETS;
 
 export default function GlassReferenceParityFixture() {
     const theme = useTheme();
-    const { preset } = useLocalSearchParams<{ preset?: string }>();
+    const { preset, highlight, profile, progress } = useLocalSearchParams<{
+        preset?: string;
+        highlight?: string;
+        profile?: string;
+        progress?: string;
+    }>();
     const { width: windowWidth } = useWindowDimensions();
     const presetName = (preset && preset in PRESETS ? preset : 'capsule') as FixturePreset;
+    const highlightStyle: GlassReferenceHighlightStyle = highlight === 'ambient' || highlight === 'plain'
+        ? highlight
+        : 'default';
+    const interactionProfile: GlassReferenceInteractionProfile | undefined = profile === 'toggle' || profile === 'slider' || profile === 'tab' || profile === 'button'
+        ? profile
+        : undefined;
+    const interactionProgress = Math.max(0, Math.min(1, Number(progress) || 0));
+    const opticalProgress = useSharedValue(interactionProgress);
+    useEffect(() => {
+        opticalProgress.value = interactionProgress;
+    }, [interactionProgress, opticalProgress]);
     const shape = PRESETS[presetName];
     const width = Math.min(shape.width, Math.max(windowWidth - 16, 1));
     const tokens = useMemo<GlassTokens>(() => ({
@@ -34,7 +51,8 @@ export default function GlassReferenceParityFixture() {
             surface: {
                 ...theme.glass.materials.surface,
                 opticsModel: 'referenceParity',
-                referenceHighlightStyle: 'default',
+                referenceHighlightStyle: highlightStyle,
+                referenceInteractionProfile: interactionProfile,
                 radius: shape.radius,
                 opacity: 1,
                 blurRadius: 2,
@@ -57,13 +75,16 @@ export default function GlassReferenceParityFixture() {
                 shadowOffsetY: 4,
             },
         },
-    }), [shape.radius, theme.glass]);
+    }), [highlightStyle, interactionProfile, shape.radius, theme.glass]);
 
     return (
         <GlassAppearanceProvider tokens={tokens} dark={theme.dark} reducedMotion={false}>
             <RouteGlassCaptureScope>
                 <RouteGlassCaptureSource>
                     <View style={styles.root}>
+                        <Text testID="glass-reference-fixture-state" style={styles.fixtureLabel}>
+                            {presetName} / {highlightStyle}{interactionProfile ? ` / ${interactionProfile} ${interactionProgress.toFixed(2)}` : ''}
+                        </Text>
                         <ImageBackground
                             source={require('../../assets/images/liquid-glass-reference-fixture.png')}
                             resizeMode="stretch"
@@ -77,6 +98,7 @@ export default function GlassReferenceParityFixture() {
                                 positioning="inFlow"
                                 sampling="backdrop"
                                 samplingSource="routeScene"
+                                opticalProgress={opticalProgress}
                                 interactive
                                 materialOverrides={tokens.materials.surface}
                                 style={{ width, height: shape.height, borderRadius: shape.radius }}
@@ -92,5 +114,6 @@ export default function GlassReferenceParityFixture() {
 
 const styles = StyleSheet.create({
     root: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#152033' },
+    fixtureLabel: { position: 'absolute', top: 32, left: 16, zIndex: 2, color: '#FFFFFF', fontSize: 12 },
     fixtureImage: { width: '100%', height: '100%' },
 });

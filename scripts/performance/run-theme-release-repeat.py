@@ -181,9 +181,19 @@ def remove_from_recents(out):
 
 
 def switch_theme_and_restore(out):
-    nodes = list(dump_ui("theme-before-toggle", out).iter("node"))
-    hyper = next((n for n in nodes if n.attrib.get("clickable") == "true" and "HyperOS" in node_text(n)), None)
-    liquid = next((n for n in nodes if n.attrib.get("clickable") == "true" and "Liquid Glass" in node_text(n)), None)
+    # The preceding return-to-top fling does not always reach the beginning of
+    # the long ThemeSet scroll view. Bring the theme cards fully into view
+    # before trying the quick theme switch, and record those synthetic inputs
+    # in the ongoing trace.
+    hyper = liquid = None
+    for attempt in range(4):
+        nodes = list(dump_ui(f"theme-before-toggle-{attempt + 1}", out).iter("node"))
+        hyper = next((n for n in nodes if n.attrib.get("clickable") == "true" and "HyperOS" in node_text(n)), None)
+        liquid = next((n for n in nodes if n.attrib.get("clickable") == "true" and "Liquid Glass" in node_text(n)), None)
+        if hyper is not None and liquid is not None:
+            break
+        shell("input", "swipe", "720", "500", "720", "2800", "350")
+        time.sleep(0.4)
     if hyper is None or liquid is None:
         raise RuntimeError("Theme cards were not accessible for quick switch")
     screenshot(out / "theme-before-switch.png")
