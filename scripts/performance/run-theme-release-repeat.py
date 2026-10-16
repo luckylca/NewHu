@@ -316,7 +316,7 @@ def main():
     with (out / "liquid-glass-counter-summary.csv").open("w") as f:
         subprocess.run([str(TP), "-Q", sql_summary, str(out / "frame-timeline.pftrace")], check=True, stdout=f, stderr=subprocess.DEVNULL, timeout=180)
     subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-posttouch-windows.py"), str(out)], check=True,
-                   stdout=(out / "posttouch-console.txt").open("w"), timeout=60)
+                   stdout=(out / "posttouch-console.txt").open("w"), timeout=180)
     print(f"completed {scenario}-{repeat}: {out}")
 
 if __name__ == "__main__":
