@@ -127,6 +127,61 @@ still required before assigning the cause to the optical shader.
 Until these checks pass, this is a measured but incomplete reference-parity
 implementation, not a pixel-level replica.
 
+## 2026-10-16 interaction Release e828
+
+An ARM64 Release containing the UI-thread press/pointer bridge, native button
+press/drag spring, Toggle interaction progress, and Slider settle-aware press
+progress was installed on `9ea3b4d2`. `npm run check` passed (TypeScript,
+lint with 13 existing warnings, and 162 tests). `npm run android:release:arm64`
+completed successfully. The local APK and the installed package's pulled
+`base.apk` both hash to
+`e8287896908f0e9f3a7e8e0547811108f9b3773bfb3ab92bac6101558383401e`.
+
+The interactive optical overlay is inactive at rest, so the six idle static
+fixture comparisons were recaptured against this build. Their metrics were
+unchanged from the v8 baseline; this is not evidence that the new interaction
+matches the WebGL animation. The current aligned images, overlays, heatmaps,
+and JSON metrics are in
+`.perf-runs/liquid-glass-reference-parity/release-interaction-v3/static-release-e828/compare-{small,long,circle,rect,dialog,capsule}/`.
+
+| Shape | MAE / 255 | SSIM | 1px edge F1 |
+|---|---:|---:|---:|
+| Small capsule | 7.553 | 0.73279 | 0.71805 |
+| Long capsule | 7.680 | 0.70982 | 0.55186 |
+| Circle | 7.713 | 0.72649 | 0.64192 |
+| Rounded rectangle | 7.831 | 0.70056 | 0.43609 |
+| Dialog | 8.215 | 0.67879 | 0.44297 |
+| Wide capsule | 7.739 | 0.70663 | 0.52382 |
+
+One actual Slider debug page interaction used ADB-generated touchscreen input
+from inside the track (not the left system-gesture edge). The displayed
+`Body displacement` value changed from `1.5 dp` to `1.1 dp`, then `3.4 dp`, and
+remained `3.4 dp` after release; the Activity stayed in the app. Screenshots
+are under `.perf-runs/liquid-glass-reference-parity/release-interaction-v3/glass-lens-slider-valid/`.
+ADB command and screenshot latency was roughly 0.5–0.7s per capture, so these
+images only confirm state changes. They are not fixed-timestamp motion samples,
+frame-cadence evidence, or a physical-finger/Perfetto test. An earlier trial
+started at the left edge and triggered system Back; it is excluded.
+
+Key source hashes used for this build:
+
+| Source | SHA-256 |
+|---|---|
+| `ReferenceParityGlassShader.kt` | `f8725a46b1a5c81316f0a7c47c49ae1ba50bbd416246dbb25ca2822309d8f7d3` |
+| `GlassViewController.kt` | `018a00a4df87f1d4360fa95711a70a5c1ce523b9ae3dec91e25227f347549248` |
+| `GlassViewRenderer.kt` | `29b827110223644f43bb6039546626738175605d844bdb75cbd8b2a63547f1f5` |
+| `useGlassPressMotion.ts` | `2b95a485f1e57f41941b2cbbeec77369d9d17bfb9e8c40b206fb014ce4f3fb6c` |
+| `Button.tsx` | `9100f10828c87aed3f9ebb38cd5b09ddc75cd3dcf706c9bf6d6a057cf2805dca` |
+| `Switch.tsx` | `49af25e7b72a359338c168e67e3538f42c1c485b72689c382b9c0f812e57b0fb` |
+| `Slider.tsx` | `5d208d2187aa02ab51c5ee982ebb9b4c3de97d229ce4ccf419618a1559ee5488` |
+
+The e828 interaction changes have not been run through the full ThemeSet,
+Home, Settings, Question, StorageManagement, Tab, Dialog, or Bottom Sheet
+Release matrix. The older page results above therefore remain the last page
+performance evidence, not a pass for this build. No pixel or animation parity
+claim is made; component-wide fixtures, fixed-time motion comparisons, and
+physical-finger trace evidence are still missing.
+
 ## 2026-10-16 Release v8 revalidation
 
 The current Release candidate was installed and measured on the same Xiaomi

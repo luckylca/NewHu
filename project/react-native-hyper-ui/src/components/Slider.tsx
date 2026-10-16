@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     runOnJS,
+    useAnimatedReaction,
     useAnimatedStyle,
     useDerivedValue,
     useSharedValue,
@@ -72,7 +73,24 @@ export const Slider = memo(function Slider({
     const progress = useSharedValue(initialFraction);
     const currentValue = useSharedValue(clampedValue);
     const active = useSharedValue(0);
-    const glassPressProgress = useDerivedValue(() => withSpring(active.value, { damping: 2 * Math.sqrt(1000), stiffness: 1000, mass: 1 }));
+    const glassPressProgress = useSharedValue(0);
+    useAnimatedReaction(
+        () => {
+            const valueTarget = range > 0
+                ? clamp((currentValue.value - minimumValue) / range, 0, 1)
+                : 0;
+            const valueIsSettling = Math.abs(progress.value - valueTarget) > 0.002;
+            return active.value === 1 || valueIsSettling ? 1 : 0;
+        },
+        (target, previous) => {
+            if (target === previous) return;
+            glassPressProgress.value = withSpring(
+                target,
+                { damping: 2 * Math.sqrt(1000), stiffness: 1000, mass: 1 },
+            );
+        },
+        [active, currentValue, glassPressProgress, minimumValue, progress, range],
+    );
     const startX = useSharedValue(0);
     const startY = useSharedValue(0);
     const activated = useSharedValue(0);

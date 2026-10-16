@@ -1,12 +1,11 @@
 import { PressIndication, Text } from '../primitives';
-import { GlassSurface } from '@newhu/react-native-liquid-glass';
+import { GlassSurface, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
 import { useTheme } from '../theme';
 import { useSurfaceEnvironment } from './SurfaceEnvironmentContext';
 import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
 
 /**
  * Design System Button.
@@ -40,7 +39,7 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
     const embeddedInGlassOverlay = useSurfaceEnvironment() === 'glassOverlay';
     const c = theme.components.button;
     const useGlassMaterial = theme.presentation.controls.buttonMaterial === 'glass' && theme.glass.enabled && !embeddedInGlassOverlay;
-    const pressed = useSharedValue(0);
+    const pressMotion = useGlassPressMotion();
 
     const backgroundColor = disabled
         ? type === 'primary'
@@ -81,8 +80,9 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
             accessibilityState={{ disabled: !!disabled }}
             disabled={disabled}
             onPress={onPress}
-            onPressIn={() => (pressed.value = 1)}
-            onPressOut={() => (pressed.value = 0)}
+            onPressIn={pressMotion.onPressIn}
+            onTouchMove={pressMotion.onTouchMove}
+            onPressOut={pressMotion.onPressOut}
             style={[
                 {
                     minWidth: c.minWidth,
@@ -104,7 +104,7 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
                     style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: c.radius, backgroundColor: theme.colors.primary, opacity: 0.14 }}
                 />
             ) : null}
-            <PressIndication pressed={pressed} color={theme.colors.onBackground} radius={c.radius} />
+            <PressIndication pressed={pressMotion.progress} color={theme.colors.onBackground} radius={c.radius} />
             <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }, contentStyle]}>
                 {isString ? (
                     <Text type="button" color={textColor}>
@@ -123,7 +123,12 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
                 variant="control"
                 positioning="inFlow"
                 sampling="local"
-                interactive={!disabled}
+                interactive={false}
+                opticalProgress={pressMotion.progress}
+                opticalPointX={pressMotion.pointX}
+                opticalPointY={pressMotion.pointY}
+                opticalVelocityX={pressMotion.velocityX}
+                opticalVelocityY={pressMotion.velocityY}
                 style={style}
                 placeholderChildren={placeholderChildren}
             >

@@ -1,5 +1,5 @@
 import { Icon, Text } from '../primitives';
-import { GlassSurface } from '@newhu/react-native-liquid-glass';
+import { GlassSurface, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
 import { searchBarReveal } from '../motion';
 import { useTheme } from '../theme';
 import React, { useCallback, useEffect, useRef } from 'react';
@@ -73,6 +73,7 @@ export const SearchBar = React.memo(function SearchBar({
     style,
 }: AppSearchBarProps) {
     const theme = useTheme();
+    const pressMotion = useGlassPressMotion();
     const c = theme.components.searchBar;
     const usesGlassMaterial = theme.presentation.search.material === 'glass' && theme.glass.enabled;
     const glassForeground = usesGlassMaterial ? theme.colors.onGlass : theme.colors.onSurfaceContainerHigh;
@@ -135,7 +136,12 @@ export const SearchBar = React.memo(function SearchBar({
                     positioning={theme.presentation.search.defaultMode}
                     sampling={usesGlassMaterial ? glassRenderMode ?? (theme.presentation.search.defaultMode === 'floating' ? 'backdrop' : 'local') : 'local'}
                     inlineBackdrop={usesGlassMaterial}
-                    interactive={Boolean(onPress)}
+                    interactive={false}
+                    opticalProgress={pressMotion.progress}
+                    opticalPointX={pressMotion.pointX}
+                    opticalPointY={pressMotion.pointY}
+                    opticalVelocityX={pressMotion.velocityX}
+                    opticalVelocityY={pressMotion.velocityY}
                     style={{
                         flex: 1,
                         minWidth: 0,
@@ -220,7 +226,12 @@ export const SearchBar = React.memo(function SearchBar({
                             accessibilityRole="button"
                             accessibilityLabel={label}
                             onPress={onPress}
-                            onPressIn={onPressIn}
+                            onPressIn={(event) => {
+                                pressMotion.onPressIn(event);
+                                onPressIn?.();
+                            }}
+                            onTouchMove={pressMotion.onTouchMove}
+                            onPressOut={pressMotion.onPressOut}
                             style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: c.radius }}
                         />
                     ) : null}

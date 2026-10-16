@@ -41,6 +41,13 @@ shared 1440×840 fixture background, and a comparison script that converts
 embedded screenshot profiles to sRGB before computing metrics. The fixture is
 available at `/dev/glass-reference-parity?preset=capsule|small|long|circle|rect|dialog`.
 
+The 2026-10-16 `e828` Release also carries a UI-thread press/pointer bridge for
+Button, GlassFab, SearchBar, Switch, and Slider, plus a native button press
+glow and drag/return transform. Slider glass progress now remains active while
+its value spring settles. This is only an interaction implementation slice;
+it has not been compared frame-by-frame with the reference, and it does not
+complete the component-specific Toggle, tab, dialog, or sheet behaviors.
+
 A real ARM64 Release candidate (`9a26b801…`) is installed on Xiaomi 23117RK66C
 (`9ea3b4d2`), and same-device Chrome/Android shape fixtures have been compared
 at native physical resolution. Current glass-ROI MAE is 8.15–8.70/255 and SSIM
@@ -60,4 +67,5 @@ No true-finger Perfetto capture, repeated capture-variance study, component-wide
 static fixture set, or fixed-time animation comparison has been completed. The
 Home and Settings presentation issue still needs a traced fix and Release
 retest. Do not call this implementation pixel-perfect or complete until those
-measurements pass.
+measurements pass. The later `e828` interaction Release and its verified scope
+are recorded in the performance results document.

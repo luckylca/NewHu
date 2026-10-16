@@ -98,6 +98,12 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
         transform: [{ translateX: thumbX.value }, { scale: thumbScale.value }],
     }));
 
+    const glassPressProgress = useDerivedValue(() => {
+        const interactionIsActive = pressed.value === 1 || dragging.value === 1 || Math.abs(thumbX.value - baseX) > 0.5;
+        const target: number = interactionIsActive ? 1 : 0;
+        return reducedMotion ? target : withSpring(target, { damping: 2 * Math.sqrt(1000), stiffness: 1000, mass: 1 });
+    }, [baseX, dragging, pressed, reducedMotion, thumbX]);
+
     const thumbColor = disabled
         ? checked
             ? theme.colors.disabledOnPrimary
@@ -184,8 +190,9 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
                         variant="control"
                         positioning="inFlow"
                         sampling="backdrop"
-                        interactive={!disabled}
-                        pointerEvents="auto"
+                        interactive={false}
+                        pointerEvents="none"
+                        opticalProgress={glassPressProgress}
                         materialOverrides={{
                             opticsModel: 'referenceParity',
                             referenceHighlightStyle: 'ambient',

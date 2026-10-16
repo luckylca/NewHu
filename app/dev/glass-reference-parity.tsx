@@ -1,9 +1,8 @@
-import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource } from '@newhu/react-native-liquid-glass';
+import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
 import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo } from 'react';
-import { ImageBackground, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/src/ui/theme';
 
 const FIXTURE_HEIGHT = 240;
@@ -34,13 +33,15 @@ export default function GlassReferenceParityFixture() {
     const interactionProfile: GlassReferenceInteractionProfile | undefined = profile === 'toggle' || profile === 'slider' || profile === 'tab' || profile === 'button'
         ? profile
         : undefined;
-    const interactionProgress = Math.max(0, Math.min(1, Number(progress) || 0));
-    const opticalProgress = useSharedValue(interactionProgress);
-    useEffect(() => {
-        opticalProgress.value = interactionProgress;
-    }, [interactionProgress, opticalProgress]);
     const shape = PRESETS[presetName];
     const width = Math.min(shape.width, Math.max(windowWidth - 16, 1));
+    const interactionProgress = Math.max(0, Math.min(1, Number(progress) || 0));
+    const [pressTargetActive, setPressTargetActive] = useState(false);
+    const [pressCount, setPressCount] = useState(0);
+    const pressMotion = useGlassPressMotion(width / 2, shape.height / 2);
+    useEffect(() => {
+        pressMotion.progress.value = interactionProgress;
+    }, [interactionProgress, pressMotion.progress]);
     const tokens = useMemo<GlassTokens>(() => ({
         ...theme.glass,
         enabled: true,
@@ -83,7 +84,7 @@ export default function GlassReferenceParityFixture() {
                 <RouteGlassCaptureSource>
                     <View style={styles.root}>
                         <Text testID="glass-reference-fixture-state" style={styles.fixtureLabel}>
-                            {presetName} / {highlightStyle}{interactionProfile ? ` / ${interactionProfile} ${interactionProgress.toFixed(2)}` : ''}
+                            {presetName} / {highlightStyle}{interactionProfile ? ` / ${interactionProfile} ${interactionProgress.toFixed(2)}` : ''}{pressTargetActive ? ' / touch-down' : ''} / taps {pressCount}
                         </Text>
                         <ImageBackground
                             source={require('../../assets/images/liquid-glass-reference-fixture.png')}
@@ -98,12 +99,30 @@ export default function GlassReferenceParityFixture() {
                                 positioning="inFlow"
                                 sampling="backdrop"
                                 samplingSource="routeScene"
-                                opticalProgress={opticalProgress}
-                                interactive
+                                opticalProgress={pressMotion.progress}
+                                opticalPointX={pressMotion.pointX}
+                                opticalPointY={pressMotion.pointY}
+                                opticalVelocityX={pressMotion.velocityX}
+                                opticalVelocityY={pressMotion.velocityY}
+                                interactive={false}
                                 materialOverrides={tokens.materials.surface}
                                 style={{ width, height: shape.height, borderRadius: shape.radius }}
-                                placeholderChildren={<View style={{ width, height: shape.height }} />}
-                            />
+                            >
+                                <Pressable
+                                    accessibilityLabel="Reference glass interaction fixture"
+                                    onPress={() => setPressCount((count) => count + 1)}
+                                    onPressIn={(event) => {
+                                        pressMotion.onPressIn(event);
+                                        setPressTargetActive(true);
+                                    }}
+                                    onTouchMove={pressMotion.onTouchMove}
+                                    onPressOut={(event) => {
+                                        pressMotion.onPressOut(event);
+                                        setPressTargetActive(false);
+                                    }}
+                                    style={{ width: '100%', height: '100%' }}
+                                />
+                            </GlassSurface>
                         </ImageBackground>
                     </View>
                 </RouteGlassCaptureSource>
