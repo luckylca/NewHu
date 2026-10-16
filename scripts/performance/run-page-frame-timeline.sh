@@ -76,7 +76,17 @@ if [[ -f "$RELEASE_APK_PATH" ]]; then
     printf 'installed_apk_path=%s\ninstalled_apk_sha256=%s\nrelease_install_match=%s\n' \
       "$INSTALLED_APK_PATH" "$INSTALLED_APK_SHA256" \
       "$([[ "$LOCAL_APK_SHA256" == "$INSTALLED_APK_SHA256" ]] && echo MATCH || echo MISMATCH)" >> "$OUT_DIR/environment.txt"
+    if [[ "$LOCAL_APK_SHA256" != "$INSTALLED_APK_SHA256" ]]; then
+      echo "Release validation refused: installed APK SHA-256 does not match $RELEASE_APK_PATH. Reinstall the exact APK and rerun." >&2
+      exit 3
+    fi
+  else
+    echo "Release validation refused: $APP_ID is not installed on $DEVICE_ID" >&2
+    exit 3
   fi
+else
+  echo "Release validation refused: APK does not exist at $RELEASE_APK_PATH" >&2
+  exit 3
 fi
 git -C "$ROOT_DIR" status --porcelain=v2 --branch > "$OUT_DIR/source-worktree-status.txt"
 shasum -a 256 "$SOURCE_FILE" \
@@ -181,9 +191,10 @@ fi
 "$ADB_BIN" -s "$DEVICE_ID" pull "/data/misc/perfetto-traces/$TRACE_NAME" "$OUT_DIR/frame-timeline.pftrace" > "$OUT_DIR/perfetto-pull.txt" 2>&1
 python3 "$ROOT_DIR/scripts/performance/analyze-comments-trace.py" "$OUT_DIR" > "$OUT_DIR/analyzer-console.txt"
 if [[ "$INTERACTION_MODE" == "inertia" ]]; then
-  COUNTER_SQL="select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
+  COUNTER_SQL="select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%referenceBlur%' or ct.name like '%touch%') order by c.ts"
   "$TRACE_PROCESSOR_BIN" -Q "$COUNTER_SQL" "$OUT_DIR/frame-timeline.pftrace" > "$OUT_DIR/liquid-glass-counters.csv"
   python3 "$ROOT_DIR/scripts/performance/analyze-posttouch-windows.py" "$OUT_DIR" > "$OUT_DIR/posttouch-console.txt"
+  python3 "$ROOT_DIR/scripts/performance/summarize-glass-cache.py" "$OUT_DIR/liquid-glass-counters.csv" --output "$OUT_DIR/glass-cache-summary.json" > "$OUT_DIR/glass-cache-console.txt"
 fi
 
 printf 'Release FrameTimeline artifacts: %s\n' "$OUT_DIR"

@@ -10,6 +10,24 @@ from pathlib import Path
 
 ACTIVITY_PREFIX = "TX - com.anonymous.NewHu/com.anonymous.NewHu.MainActivity"
 
+# A solitary scrollY counter update is not evidence of a genuine inertial
+# animation. Native content restoration, remount and boundary bounce can all
+# produce one or several isolated changes long after ACTION_UP.
+MIN_SUSTAINED_OFFSET_CHANGES = 20
+MIN_SUSTAINED_OFFSET_SPAN_PX = 60
+MIN_SUSTAINED_DURATION_MS = 350
+MIN_SUSTAINED_ACTIVITY_FRAMES = 30
+
+
+def valid_continuous_inertia(changed_samples, offset_span_px, duration_ms, frames):
+    """Conservative evidence gate; not proof of physical-finger input."""
+    return (
+        changed_samples >= MIN_SUSTAINED_OFFSET_CHANGES
+        and offset_span_px >= MIN_SUSTAINED_OFFSET_SPAN_PX
+        and duration_ms >= MIN_SUSTAINED_DURATION_MS
+        and frames >= MIN_SUSTAINED_ACTIVITY_FRAMES
+    )
+
 
 def read_csv(path):
     with path.open(newline="") as stream:
@@ -207,6 +225,11 @@ def main():
         inertia_ts = sorted(int(row["ts"]) for row in inertia_frames)
         inertia_intervals = [(right - left) / 1e6 for left, right in zip(inertia_ts, inertia_ts[1:]) if right > left]
         inertia_end_with_frame_ns = inertia_end_ns + 20_000_000 if inertia_end_ns else release_ns
+        offset_span_px = max(post_values) - min(post_values) if post_values else 0
+        inertia_duration_ms = (inertia_end_ns - release_ns) / 1e6 if inertia_end_ns else 0.0
+        sustained_inertia = valid_continuous_inertia(
+            len(post_changes), offset_span_px, inertia_duration_ms, len(inertia_frames)
+        )
         offset_rows = in_window(
             [row for row in fabrics if row.get("name") == "ReactScrollView.onScrollChanged"],
             release_ns,
@@ -252,6 +275,7 @@ def main():
             "post_touch_scrollY": {
                 "samples": len(post_rows),
                 "changed_samples": len(post_changes),
+                "offset_span_px": offset_span_px,
                 "first_y": post_values[0] if post_values else None,
                 "last_y": post_values[-1] if post_values else None,
                 "min_y": min(post_values) if post_values else None,
@@ -260,6 +284,13 @@ def main():
             },
             "released_inertia": {
                 "confirmed_by_scrollY_change": bool(post_changes),
+                "valid_continuous_inertia": sustained_inertia,
+                "validation_thresholds": {
+                    "minimum_changed_samples": MIN_SUSTAINED_OFFSET_CHANGES,
+                    "minimum_offset_span_px": MIN_SUSTAINED_OFFSET_SPAN_PX,
+                    "minimum_duration_ms": MIN_SUSTAINED_DURATION_MS,
+                    "minimum_activity_frames": MIN_SUSTAINED_ACTIVITY_FRAMES,
+                },
                 "duration_ms_to_last_scrollY_change": round((inertia_end_ns-release_ns)/1e6, 3) if inertia_end_ns else 0.0,
                 "activity_layer_frames": len(inertia_frames),
                 "activity_layer_frame_interval_ms": stats(inertia_intervals),
