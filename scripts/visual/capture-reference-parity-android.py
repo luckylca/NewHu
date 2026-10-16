@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import re
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -55,9 +56,14 @@ def main() -> None:
     parser.add_argument("--serial", required=True, help="ADB serial; no implicit device selection")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--preset", nargs="+", choices=tuple(PRESETS), default=list(PRESETS))
+    parser.add_argument("--profile", choices=("button", "toggle", "slider", "tab"))
+    parser.add_argument("--progress", type=float, default=0.0)
+    parser.add_argument("--highlight", choices=("default", "ambient", "plain"), default="default")
     parser.add_argument("--package", default="com.anonymous.NewHu")
     parser.add_argument("--activity", default="com.anonymous.NewHu/.MainActivity")
     parser.add_argument("--settle-seconds", type=float, default=4.5)
+    parser.add_argument("--ready-timeout-seconds", type=float, default=12.0)
+    parser.add_argument("--max-backdrop-mae", type=float, default=1.0)
     parser.add_argument(
         "--source-backdrop",
         type=Path,
@@ -70,8 +76,9 @@ def main() -> None:
         help="fail if fewer than this share of interior pixels differ from the source (detects missing sampling)",
     )
     args = parser.parse_args()
-    if args.settle_seconds < 0 or not 0 <= args.min_core_changed_share <= 1:
-        parser.error("settle seconds and core changed share must be non-negative and in range")
+    if (args.settle_seconds < 0 or args.ready_timeout_seconds < 0 or args.max_backdrop_mae < 0
+            or not 0 <= args.min_core_changed_share <= 1 or not 0 <= args.progress <= 1):
+        parser.error("settle seconds, ready timeout, backdrop error and progress must be in range")
 
     def adb(*parts: str) -> bytes:
         result = subprocess.run(
@@ -104,39 +111,62 @@ def main() -> None:
     rows = []
     for preset in args.preset:
         adb("shell", "am", "force-stop", args.package)
-        uri = f"newhu://dev/glass-reference-parity?preset={preset}"
+        uri = (f"newhu://dev/glass-reference-parity?preset={preset}"
+               f"&highlight={args.highlight}&progress={args.progress}"
+               + (f"&profile={args.profile}" if args.profile else ""))
         adb(
             "shell", "am", "start", "-W", "-n", args.activity,
-            "-a", "android.intent.action.VIEW", "-d", uri,
+            # adb shell reconstructs a command string on the device. Without
+            # quoting, the shell treats URL '&' as a background operator and
+            # silently drops highlight, profile and progress query parameters.
+            "-a", "android.intent.action.VIEW", "-d", shlex.quote(uri),
         )
         time.sleep(args.settle_seconds)
         activity_state = adb("shell", "dumpsys", "activity", "activities").decode(errors="replace")
         if args.package not in activity_state or "topResumedActivity" not in activity_state:
             raise SystemExit(f"target Activity did not resume for preset={preset}")
-        screenshot = adb("exec-out", "screencap", "-p")
-        full = Image.open(io.BytesIO(screenshot))
-        if full.size != (1440, 3200):
-            raise SystemExit(f"expected 1440x3200 device capture; got {full.size}")
-        icc = full.info.get("icc_profile")
-        crop = full.crop((0, 1180, 1440, 2020))
+        # Validate the *actual* native Intent, not merely the URI supplied
+        # to adb. An unescaped '&' previously made all interactive screenshots
+        # silently capture the default state while differing in status-bar data.
+        if f"dat={uri}" not in activity_state:
+            raise SystemExit(
+                f"target Activity did not receive the complete fixture query: {uri}"
+            )
         crop_path = args.output_dir / f"android-{preset}.png"
         full_path = args.output_dir / f"android-{preset}-full.png"
-        crop.save(crop_path, icc_profile=icc)
-        full_path.write_bytes(screenshot)
-
-        actual = np.asarray(load_srgb(crop_path), dtype=np.int16)
-        x, y, width, height = PRESETS[preset]
-        inset = 12
-        core_delta = np.abs(
-            actual[y + inset:y + height - inset, x + inset:x + width - inset]
-            - source_pixels[y + inset:y + height - inset, x + inset:x + width - inset]
-        ).max(axis=2)
-        changed_share = float(np.mean(core_delta > 5))
-        if changed_share < args.min_core_changed_share:
-            raise SystemExit(
-                f"optical sample check failed for {preset}: interior changed share "
-                f"{changed_share:.4f} < {args.min_core_changed_share:.4f}; screenshot retained at {full_path}"
-            )
+        started = time.monotonic()
+        retries = 0
+        # Cold-start image decoding can lag behind Activity onResume. The
+        # optical-changed-share test alone also passes on a solid dark blank
+        # screen. Require the unmodified backdrop control to match FIRST.
+        while True:
+            screenshot = adb("exec-out", "screencap", "-p")
+            full = Image.open(io.BytesIO(screenshot))
+            if full.size != (1440, 3200):
+                raise SystemExit(f"expected 1440x3200 device capture; got {full.size}")
+            icc = full.info.get("icc_profile")
+            crop = full.crop((0, 1180, 1440, 2020))
+            crop.save(crop_path, icc_profile=icc)
+            full_path.write_bytes(screenshot)
+            actual = np.asarray(load_srgb(crop_path), dtype=np.int16)
+            control_error = float(np.abs(actual[:100, :120] - source_pixels[:100, :120]).mean())
+            x, y, width, height = PRESETS[preset]
+            inset = 12
+            core_delta = np.abs(
+                actual[y + inset:y + height - inset, x + inset:x + width - inset]
+                - source_pixels[y + inset:y + height - inset, x + inset:x + width - inset]
+            ).max(axis=2)
+            changed_share = float(np.mean(core_delta > 5))
+            if control_error <= args.max_backdrop_mae and changed_share >= args.min_core_changed_share:
+                break
+            if time.monotonic() - started >= args.ready_timeout_seconds:
+                raise SystemExit(
+                    f"fixture not ready for {preset}: outside backdrop MAE={control_error:.3f}"
+                    f" (maximum {args.max_backdrop_mae}), core_changed_share={changed_share:.4f}"
+                    f" (minimum {args.min_core_changed_share}); latest screenshot at {full_path}"
+                )
+            retries += 1
+            time.sleep(1.0)
         row = {
             "preset": preset,
             "route": uri,
@@ -144,9 +174,11 @@ def main() -> None:
             "crop": str(crop_path),
             "fullScreenshotSha256": sha256(screenshot),
             "coreChangedShareAbove5": changed_share,
+            "outsideBackdropMAE": control_error,
+            "readinessRetries": retries,
         }
         rows.append(row)
-        print(f"{preset}: core_changed_share={changed_share:.4f} sha256={row['fullScreenshotSha256']}", flush=True)
+        print(f"{preset}: core_changed_share={changed_share:.4f} backdrop_mae={control_error:.3f} retries={retries} sha256={row['fullScreenshotSha256']}", flush=True)
 
     def property_value(name: str) -> str:
         return adb("shell", "getprop", name).decode(errors="replace").strip()
@@ -167,7 +199,15 @@ def main() -> None:
         "installedBaseApkSha256": installed_hash,
         "sourceSha256": {path: sha256((ROOT / path).read_bytes()) for path in SOURCE_FILES},
         "sourceBackdrop": str(args.source_backdrop),
-        "capture": "explicit serial; force-stop and cold-start each preset; wait; adb screencap; ICC-preserving crop",
+        "fixtureInteractionProfile": args.profile,
+        "fixtureProgress": args.progress,
+        "fixtureHighlight": args.highlight,
+        "capture": "explicit serial; cold start; verify Intent; wait for backdrop control and optical sample; ICC-preserving crop",
+        "readiness": {
+            "maxAdditionalWaitSeconds": args.ready_timeout_seconds,
+            "maxBackdropControlMAE": args.max_backdrop_mae,
+            "backdropControlROI": [0, 0, 120, 100],
+        },
         "opticalSampleGate": {
             "interiorInsetPx": 12,
             "perChannelDeltaThreshold": 5,

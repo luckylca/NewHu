@@ -65,7 +65,7 @@ const radius: ThemeRadius = {
     tab: 16,
     tabContour: 12,
     bottomSheet: 32,
-    dialog: 28,
+    dialog: 48,
     full: 9999,
 };
 
@@ -94,14 +94,17 @@ const glass: GlassTokens = {
         search: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', radius: 9999, opacity: 0.78, blurRadius: 2, refractionHeight: 12, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
         menu: { opticsModel: 'referenceParity', referenceHighlightStyle: 'plain', surfaceColor: { light: 'rgba(250,250,250,0.6)', dark: 'rgba(18,18,18,0.4)' }, radius: 20, opacity: 0.84, blurRadius: 16, refractionHeight: 24, refractionAmount: -48, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.38, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4, elevation: 8 },
         notification: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', radius: 20, opacity: 0.84, blurRadius: 2, refractionHeight: 12, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.18, shadowRadius: 12, shadowOffsetY: 4, elevation: 6 },
-        tabBar: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', surfaceColor: { light: 'rgba(250,250,250,0.4)', dark: 'rgba(18,18,18,0.4)' }, radius: 34, opacity: 0.62, blurRadius: 8, refractionHeight: 24, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4, elevation: 8 },
-        tabBarShell: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', surfaceColor: { light: 'rgba(250,250,250,0.4)', dark: 'rgba(18,18,18,0.4)' }, radius: 33, opacity: 0.52, blurRadius: 8, refractionHeight: 24, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4, elevation: 6 },
+        tabBar: { opticsModel: 'referenceParity', referenceDepthEffect: true, referenceHighlightStyle: 'default', surfaceColor: { light: 'rgba(250,250,250,0.4)', dark: 'rgba(18,18,18,0.4)' }, radius: 34, opacity: 0.62, blurRadius: 8, refractionHeight: 24, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4, elevation: 8 },
+        tabBarShell: { opticsModel: 'referenceParity', referenceDepthEffect: true, referenceHighlightStyle: 'default', surfaceColor: { light: 'rgba(250,250,250,0.4)', dark: 'rgba(18,18,18,0.4)' }, radius: 33, opacity: 0.52, blurRadius: 8, refractionHeight: 24, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4, elevation: 6 },
         tabSelectionIdle: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', referenceInteractionProfile: 'tab', radius: 24, opacity: 0.68, accentTint: { light: 'rgba(171,208,255,0.13)', dark: 'rgba(125,176,244,0.16)' }, blurRadius: 0, refractionHeight: 10, refractionAmount: -14, saturation: 1, chromaticAberration: 1, highlightAlpha: 0.5, highlightWidth: 0.5 },
         tabSelectionInteractive: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', referenceInteractionProfile: 'tab', radius: 27, opacity: 0.92, accentTint: { light: 'rgba(171,208,255,0.22)', dark: 'rgba(125,176,244,0.24)' }, blurRadius: 0, refractionHeight: 10, refractionAmount: -14, saturation: 1, chromaticAberration: 1, highlightAlpha: 1, highlightWidth: 0.5 },
         tabSelectionLens: {
             opticsModel: 'referenceParity',
             referenceHighlightStyle: 'default',
             referenceInteractionProfile: 'tab',
+            // Reference BottomTabs dimColor = black in light, white in dark.
+            // It is composited as an idle post-pass, not a body tint.
+            surfaceColor: { light: 'rgba(0,0,0,0.1)', dark: 'rgba(255,255,255,0.1)' },
             radius: 24,
             opacity: 1,
             blurRadius: 0,
@@ -126,7 +129,10 @@ const glass: GlassTokens = {
         tabPreview: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', radius: 22, opacity: 0.84, blurRadius: 2, refractionHeight: 12, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5 },
         floating: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', surfaceColor: { light: 'rgba(255,255,255,0.3)', dark: 'rgba(18,18,18,0.4)' }, radius: 24, opacity: 0.88, blurRadius: 2, refractionHeight: 12, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
         sheet: { opticsModel: 'referenceParity', referenceHighlightStyle: 'plain', surfaceColor: { light: 'rgba(250,250,250,0.6)', dark: 'rgba(18,18,18,0.4)' }, radius: 32, blurRadius: 16, refractionHeight: 24, refractionAmount: -48, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.38, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
-        dialog: { opticsModel: 'referenceParity', referenceHighlightStyle: 'plain', surfaceColor: { light: 'rgba(250,250,250,0.6)', dark: 'rgba(18,18,18,0.4)' }, radius: 28, blurRadius: 16, refractionHeight: 24, refractionAmount: -48, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.38, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
+        // WebGL build-dialog.ts: RoundedRectangle(48dp), lens(24,-48),
+        // Highlight.Plain@0.38, surface #FAFAFA@0.6 / #121212@0.4.
+        // Blur and brightness are theme-dependent (set in liquidGlassTheme).
+        dialog: { opticsModel: 'referenceParity', referenceDepthEffect: true, referenceHighlightStyle: 'plain', surfaceColor: { light: 'rgba(250,250,250,0.6)', dark: 'rgba(18,18,18,0.4)' }, radius: 48, blurRadius: 16, refractionHeight: 24, refractionAmount: -48, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.38, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
         control: { opticsModel: 'referenceParity', referenceHighlightStyle: 'default', radius: 9999, opacity: 0.76, blurRadius: 2, refractionHeight: 12, refractionAmount: -24, saturation: 1.5, chromaticAberration: 0, highlightAlpha: 0.5, highlightWidth: 0.5, shadowOpacity: 0.1, shadowRadius: 24, shadowOffsetY: 4 },
         lens: {
             opticsModel: 'referenceParity',
@@ -161,11 +167,21 @@ const liquidGlassTheme = (dark: boolean): AppTheme => ({
         searchBar: { ...componentTokens.searchBar, minHeight: 48 },
         tabRow: { ...componentTokens.tabRow, height: 46, radius: 16 },
         bottomSheet: { ...componentTokens.bottomSheet, radius: 32 },
-        dialog: { ...componentTokens.dialog, radius: 28 },
+        dialog: { ...componentTokens.dialog, radius: 48 },
     },
     presentation: liquidGlassPresentation,
     wallpaper: liquidGlassWallpaperTokens,
-    glass,
+    glass: {
+        ...glass,
+        materials: {
+            ...glass.materials,
+            dialog: {
+                ...glass.materials.dialog,
+                blurRadius: dark ? 8 : 16,
+                brightness: dark ? 0 : 0.2,
+            },
+        },
+    },
     fonts,
 });
 
