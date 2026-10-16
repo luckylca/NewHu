@@ -126,3 +126,107 @@ still required before assigning the cause to the optical shader.
 
 Until these checks pass, this is a measured but incomplete reference-parity
 implementation, not a pixel-level replica.
+
+## 2026-10-16 Release v8 revalidation
+
+The current Release candidate was installed and measured on the same Xiaomi
+23117RK66C (`9ea3b4d2`, Android 16, 1440×3200, 120Hz). The ARM64 APK at
+`android/app/build/outputs/apk/release/app-release.apk` has SHA-256
+`076bf8c7b0f639ab2ff7becd1512b40d6251ca65f8a3ed5e20cbf81af2ef6317`; the
+installed `base.apk` has the identical hash. The app sources in this build
+were later committed in `6591f7f` (the parent recorded by each run was
+`a5322b1`, with the source-file hashes listed per run); `45c1f14` changes only
+the post-touch analyzer timeout. The full traces and `source-hashes.txt` files
+are retained under
+`.perf-runs/liquid-glass-reference-parity/final-release-v8/` and are not part
+of Git.
+
+Key tested-source hashes (also recorded in every ThemeSet run's
+`source-hashes.txt`):
+
+| Source | SHA-256 |
+|---|---|
+| `ReferenceParityGlassShader.kt` | `8ad0201986273c5cfb459d6f9b22cd9573c71dc707283f6cc1ff3187864b1b9b` |
+| `GlassViewRenderer.kt` | `12b258671560d4e2fd9fd673727fb86c04a601c8557920f36d8aabd4e64b96b9` |
+| `GlassViewController.kt` | `7205f6d64767480714486d9ef169601aaad0181f22ecbc772daec658873f561c` |
+| `G2RoundedRectangle.kt` | `33f0e7c1236919aceca1fd9c470fb745adcc250461c5ee2327070c00634503a9` |
+| `themeSet.tsx` | `948d38b5fc42efe3dc217b1fc29385563b8f22dae9eee4b8b0af6f0a29490eae` |
+
+### ThemeSet entry-path repetitions
+
+Three cold launches, three warm re-entries and three recent-task restarts were
+run. A valid window requires a changed native `scrollY` after touch release,
+at least 500ms of post-release offset movement, and at least 30 Activity
+frames. Edge and return-to-top gestures are excluded. Each run supplied four
+mid-range valid windows (36 total); native offsets continued changing for
+about 0.89–0.90s after release, with a 1,706px scroll range. ADB input is
+synthetic; its dispatch cadence is separate from the Activity FrameTimeline.
+
+| Entry path | Valid windows | Activity frames | Deadline-missed frames | Median window p95 present interval | Worst window p95 |
+|---|---:|---:|---:|---:|---:|
+| Cold launch | 12 | 1,214 | 49 | 9.64ms | 10.88ms |
+| Warm re-entry | 12 | 1,150 | 153 | 12.56ms | 15.38ms |
+| Recent-task restart | 12 | 1,203 | 65 | 9.66ms | 12.52ms |
+
+The native offset proves that these were moving mid-list flings, not edge
+stops. The Activity presented 3,567 frames in total, but the missed-deadline
+counts and p95 intervals remain inconsistent with sustained 120Hz. Warm
+re-entry is the weakest entry path. ThemeSet does not pass the performance
+criterion.
+
+### Current Release static shape captures
+
+Cold-mounted NewHu fixtures were captured separately for small capsule, long
+capsule, circle, rounded rectangle, dialog and wide capsule. Each Android
+screenshot was cropped at `(0,1180)` to 1440×840; the pinned browser screenshot
+was 1440×840. Captures were compared in sRGB without resizing. The glass ROI
+is the centered expected component bounds at device density 560dpi. The
+overlay and absolute-error heatmap for each shape are in
+`final-release-v8/compare-{small,long,circle,rect,dialog,capsule}/`.
+
+| Shape | MAE / 255 | PSNR | SSIM | 1px edge F1 |
+|---|---:|---:|---:|---:|
+| Small capsule | 7.553 | 28.588dB | 0.73279 | 0.71805 |
+| Long capsule | 7.680 | 28.547dB | 0.70982 | 0.55186 |
+| Circle | 7.713 | 28.466dB | 0.72649 | 0.64192 |
+| Rounded rectangle | 7.831 | 28.424dB | 0.70056 | 0.43609 |
+| Dialog | 8.215 | 27.796dB | 0.67879 | 0.44297 |
+| Wide capsule | 7.739 | 28.528dB | 0.70663 | 0.52382 |
+
+The interior and boundary residuals are still large; no pixel-parity tolerance
+is met or claimed. The v3 report did not preserve its exact ROI coordinates, so
+these measurements are a new baseline rather than a directly comparable
+improvement claim. One same-process deep-link transition showed an optical
+region from the preceding fixture size alongside the resized Dialog. A cold
+mount produced the full Dialog sampling area; the transition behavior remains
+unisolated and sequential deep-link captures are not used as static pairs.
+
+### Current Release page checks
+
+The general page runner's original 280ms, full-height swipe drove Settings to
+its edge during touch and was invalid for inertia comparison. Shorter/mid-range
+gestures were then recorded. They remain ADB synthetic input, and a physical
+finger Perfetto trace is not available.
+
+| Page | Native range | Post-release result | Assessment |
+|---|---:|---|---|
+| StorageManagement | 5,608px | Three valid windows; 223–274 frames; p95 interval 8.69–8.74ms; one to 27 deadline misses | Near 120Hz in two windows; one window remains noisy |
+| Settings | 1,443px | Three valid windows; 136–154 frames; offset movement 2.64–2.99s; p95 interval 20.63–21.17ms; 126–146 deadline misses | Fails; substantial presentation regression remains |
+| Home | 40,876px maximum observed range | Short swipe had no post-release movement; faster gestures produced two valid windows with 15/44 frames and p95 interval 68.38/70.50ms, all deadline-missed | Fails; trace/counters show real offset movement, not a boundary-only stop |
+| Question | — | No data-backed route ID was recovered. Release `run-as` is denied because the package is not debuggable; no user data was cleared. | Unverified |
+
+Home and Settings do not meet the no-regression requirement. The traces show
+the corresponding Activity frames and native offsets, but do not isolate the
+GPU as the sole cause. The app-level analyzer pass `npm run check` completed
+before this harness-only commit; no source tests were changed afterward.
+
+### Acceptance status
+
+The current code contains the independent AGSL Reference-Parity path and the
+initial Toggle/Slider optical progress mapping, while retaining the native
+Provider/Consumer, RenderNode and `routeScene` source path. This is a partial
+implementation. Button and tab velocity-driven shape transforms, full
+component-specific interactions, fixed-timestamp per-component animation
+comparisons, true-finger traces, Question scrolling, and passing Home and
+Settings regression checks remain outstanding. The data above is evidence of
+current behavior, not acceptance of pixel or interaction parity.
