@@ -175,12 +175,63 @@ Key source hashes used for this build:
 | `Switch.tsx` | `49af25e7b72a359338c168e67e3538f42c1c485b72689c382b9c0f812e57b0fb` |
 | `Slider.tsx` | `5d208d2187aa02ab51c5ee982ebb9b4c3de97d229ce4ccf419618a1559ee5488` |
 
-The e828 interaction changes have not been run through the full ThemeSet,
+## 2026-10-16 ThemeSet lifecycle Release e828
+
+After commit `9857c4c595270be8cadb428d56ee579b191d54e4`, the same ARM64 Release
+was exercised three times each through force-stop/cold launch, in-process
+warm re-entry, and recent-task removal/reopen. All nine runs preserve user data
+and use `samplingSource=routeScene`. The display reports 1440×3200 at 120Hz.
+Every run records source SHA-256s, local APK SHA-256, installed `base.apk`
+SHA-256, launch/route screenshots, theme-switch screenshots, gestures, trace,
+native counters, and thread/present analysis under
+`.perf-runs/liquid-glass-reference-parity/e828-page-regression/final-{cold,warm,recent}-{1,2,3}/`.
+All local and installed APK hashes matched
+`e8287896908f0e9f3a7e8e0547811108f9b3773bfb3ab92bac6101558383401e`.
+
+Four gestures per run had mid-list scroll movement continuing at least 500ms
+after touch release and at least 30 Activity frames. The other three gestures
+were boundary/return-to-top cases and are excluded. The main ScrollView range
+was 1,706px; valid post-release offset motion lasted 885–900ms. ADB swipe move
+dispatch intervals were logged separately from Activity presents. All nine
+Perfetto traces returned no non-zero `error` or `data_loss` stats.
+
+| Entry path | Valid windows | Activity frames | Deadline misses | Deadline-miss share | Median window p95 present interval | Worst window p95 | Median Provider `dispatchDraw` p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cold launch | 12 | 1,214 | 49 | 4.0% | 9.56ms | 10.01ms | 2.19ms |
+| Warm re-entry | 12 | 1,093 | 198 | 18.1% | 12.04ms | 15.28ms | 3.59ms |
+| Recent-task restart | 12 | 1,212 | 49 | 4.0% | 9.70ms | 9.96ms | 2.38ms |
+
+This separates “scroll stopped” from “scroll moved without smooth presentation”:
+all 36 valid windows have native offset changes and new Activity presents,
+but every window's p95 present interval exceeds the 8.33ms 120Hz cadence.
+Warm re-entry is materially worse. Coordinator and Consumer callbacks remain sub-millisecond in these
+windows; Provider `dispatchDraw` is larger but still below one 8.33ms budget at
+its median p95. In the same 0.9s windows, median scheduled `Running` time was
+about 486–528ms for the Activity UI thread and 484–563ms for RenderThread. These
+are scheduler running-state totals, not per-frame render durations, and the
+trace does not isolate one GPU/root cause. The ThemeSet 120Hz performance gate
+therefore remains failed despite eliminating the old no-offset/no-present
+freeze signature in these runs.
+
+### Other-page smoke checks on e828
+
+Home and Settings were each exercised in three 7s ADB-swiped runs. The helper
+reported FrameStats work p95 of 196ms for Home and 59ms for Settings, with 134
+and 147 HWUI deadline misses respectively. However, the alternating gestures
+can cross list boundaries, native scroll offsets were not recorded, and the
+SurfaceFlinger tail sample was unavailable (`n/a`). These are slow-frame smoke
+observations, not valid post-release scroll windows or a regression pass; their
+artifacts are under
+`.perf-runs/liquid-glass-reference-parity/e828-page-regression/{home,settings}/`.
+Question and StorageManagement were not rerun on e828. Their earlier v8 results
+remain historical evidence only.
+
+No pixel or animation parity claim is made. Component-wide fixtures for every
+production component, fixed-time motion comparisons, current-build
+StorageManagement/Question validation, and physical-finger trace evidence are
+still missing. The current e828 interaction changes have not passed the full
 Home, Settings, Question, StorageManagement, Tab, Dialog, or Bottom Sheet
-Release matrix. The older page results above therefore remain the last page
-performance evidence, not a pass for this build. No pixel or animation parity
-claim is made; component-wide fixtures, fixed-time motion comparisons, and
-physical-finger trace evidence are still missing.
+acceptance matrix.
 
 ## 2026-10-16 Release v8 revalidation
 
