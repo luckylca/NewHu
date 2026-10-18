@@ -16,6 +16,16 @@ import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { GlassSurface, GlassTabBar } from '@newhu/react-native-liquid-glass';
 import Svg, { Path } from 'react-native-svg';
+import {
+    Blur,
+    Canvas,
+    Image as SkiaImage,
+    LinearGradient,
+    Mask,
+    Rect,
+    useImage,
+    vec,
+} from '@shopify/react-native-skia';
 import type { GlassMaterialTokens } from '@newhu/react-native-liquid-glass';
 import { StageExtras, StageStateLabel } from './shared';
 
@@ -503,56 +513,90 @@ export function MagnifierReferenceStage({ dark, chrome }: ReferenceStageProps) {
 }
 
 /* ------------------------------------------------------------------ *
- * Progressive blur — composed gradient of real blurred strips.
+ * Progressive blur — pinned ProgressiveBlurContent.kt band.
+ *
+ * A full-width 128dp band centred vertically. The pinned renderer samples
+ * the WALLPAPER (not the scene) with a 9-tap disc of radius 4dp and outputs
+ * premultiplied `mix(blurred * a, tint * a, 0.8)` where
+ *   a = smoothstep(size.y, size.y * 0.5, localY)
+ * i.e. fully opaque down to the band's midpoint, then a smooth ramp to zero
+ * at the bottom edge. Light tint is white, dark tint #808080; the label is
+ * 16px `alpha-masked progressive blur` with a contrasting halo.
+ *
+ * Reproduced with Skia: the wallpaper is drawn cover-fit through a Gaussian
+ * blur (sigma ~1.4, the equivalent of the 9-tap radius-4 disc) inside an
+ * alpha mask that carries the smoothstep ramp, with the tint laid over it at
+ * intensity 0.8 so the mask fades both together.
  * ------------------------------------------------------------------ */
+const PB_HEIGHT = 128;
+const PB_BLUR_SIGMA = 1.4;
+const PB_TINT_INTENSITY = 0.8;
+const PB_MASK_STOPS = [0, 0.5, 0.625, 0.75, 0.875, 1];
+// smoothstep((128 - y) / 64) sampled at the stop positions.
+const PB_MASK_ALPHAS = [1, 1, 0.896, 0.5, 0.104, 0];
+
+function pbMaskColor(alpha: number) {
+    return `rgba(255,255,255,${alpha})`;
+}
+
 export function ProgressiveBlurReferenceStage({ dark, chrome }: ReferenceStageProps) {
-    const theme = useTheme();
-    const strips = [0, 2, 4, 7, 10, 14];
+    const { width, height } = useWindowDimensions();
+    const bandY = (height - PB_HEIGHT) / 2;
+    const wallpaper = useImage(require('../../../assets/images/liquid-glass-reference-fixture.png'));
+    const tint = dark ? '#808080' : '#FFFFFF';
+    const contentColor = dark ? '#FFFFFF' : '#000000';
+    const halo = dark
+        ? { color: 'rgba(255,255,255,0.55)', radius: 16 * 0.16 }
+        : { color: 'rgba(0,0,0,0.28)', radius: 16 * 0.1 };
     return (
-        <View style={{ width: '100%', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: '90%', maxWidth: 360, borderRadius: 20, overflow: 'hidden' }}>
-                {strips.map((blur, index) => (
-                    <GlassSurface
-                        key={blur}
-                        variant="surface"
-                        positioning="inFlow"
-                        sampling="backdrop"
-                        samplingSource="themeBackdrop"
-                        materialOverrides={{
-                            opticsModel: 'referenceParity',
-                            radius: 0,
-                            blurRadius: blur,
-                            refractionHeight: 0,
-                            refractionAmount: 0,
-                            saturation: 1,
-                            chromaticAberration: 0,
-                            highlightAlpha: 0,
-                            tintAlpha: 0.1,
-                            surfaceColor: { light: 'rgba(255,255,255,0.06)', dark: 'rgba(255,255,255,0.04)' },
-                            innerShadowStrength: 0,
-                            shadowOpacity: 0,
-                            shadowRadius: 0,
-                            shadowOffsetY: 0,
-                        }}
-                        style={{ height: 44 }}
+        <View style={{ width: '100%', height }}>
+            {wallpaper ? (
+                <Canvas style={{ position: 'absolute', left: 0, top: bandY, width, height: PB_HEIGHT }}>
+                    <Mask
+                        mask={
+                            <Rect x={0} y={0} width={width} height={PB_HEIGHT}>
+                                <LinearGradient
+                                    start={vec(0, 0)}
+                                    end={vec(0, PB_HEIGHT)}
+                                    colors={PB_MASK_ALPHAS.map(pbMaskColor)}
+                                    positions={PB_MASK_STOPS}
+                                />
+                            </Rect>
+                        }
                     >
-                        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 14 }}>
-                            <Text
-                                type="footnote1"
-                                weight="medium"
-                                color={index < 2 || index > 4 ? '#FFFFFF' : theme.colors.onGlass}
-                            >
-                                alpha-masked progressive blur · {blur}dp
-                            </Text>
-                        </View>
-                    </GlassSurface>
-                ))}
+                        <SkiaImage image={wallpaper} x={0} y={-bandY} width={width} height={height} fit="cover">
+                            <Blur blur={PB_BLUR_SIGMA} />
+                        </SkiaImage>
+                        <Rect x={0} y={0} width={width} height={PB_HEIGHT} color={tint} opacity={PB_TINT_INTENSITY} />
+                    </Mask>
+                </Canvas>
+            ) : null}
+            <View
+                style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: bandY,
+                    width,
+                    height: PB_HEIGHT,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                }}
+            >
+                <Text
+                    size={16}
+                    color={contentColor}
+                    style={{
+                        includeFontPadding: false,
+                        textAlign: 'center',
+                        textShadowColor: halo.color,
+                        textShadowRadius: halo.radius,
+                        textShadowOffset: { width: 0, height: 0 },
+                    }}
+                >
+                    alpha-masked progressive blur
+                </Text>
             </View>
-            <Text size={11} color="rgba(255,255,255,0.85)" style={{ textAlign: 'center', paddingHorizontal: 24 }}>
-                参考页面使用单条 alpha 遮罩渐变。这里用逐级 blur 的真实玻璃条带组合出相同的视觉梯度，
-                属于 scene composition，不是独立原生组件。
-            </Text>
-            {chrome ? <StageStateLabel value={`progressive-blur · ${strips.length} strips · composed`} /> : null}
+            {chrome ? <StageStateLabel value={`progressive-blur · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }
