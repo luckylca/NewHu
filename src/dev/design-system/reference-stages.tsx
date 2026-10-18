@@ -1,20 +1,18 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import {
     Button,
     FlightIcon,
     GlassButton,
-    Icon,
     ReferenceSlider,
     ReferenceTabBar,
-    Slider,
     Switch,
 } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
-import { GlassSurface, GlassTabBar } from '@newhu/react-native-liquid-glass';
+import { GlassSurface } from '@newhu/react-native-liquid-glass';
 import Svg, { Path } from 'react-native-svg';
 import {
     Blur,
