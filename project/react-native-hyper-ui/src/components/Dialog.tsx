@@ -1,5 +1,6 @@
 import { Text } from '../primitives';
 import { GlassOverlay, GlassSurface } from '@newhu/react-native-liquid-glass';
+import { GlassOverlayContentScope } from './SurfaceEnvironmentContext';
 import { dialogContentExit, dialogDimEnter, dialogDimExit, dialogLargeEnter, dialogMobileEnter } from '../motion';
 import { useReducedMotionPreference } from '../motion/MotionProvider';
 import { useTheme } from '../theme';
@@ -156,9 +157,16 @@ export const Dialog = React.memo(function Dialog({ visible = false, onClose, tit
                                     {summary}
                                 </Text>
                             )}
-                            <View>
-                                {typeof children === 'function' ? (children as (close: () => void) => ReactNode)(handleClose) : children}
-                            </View>
+                            {/* Same scope as BottomSheet: the card is already a
+                                glass surface, so its children must not nest a
+                                second glass control. Nested glass buttons were
+                                unreachable for touch, which is why the dialog's
+                                buttons never showed any press feedback. */}
+                            <GlassOverlayContentScope>
+                                <View>
+                                    {typeof children === 'function' ? (children as (close: () => void) => ReactNode)(handleClose) : children}
+                                </View>
+                            </GlassOverlayContentScope>
                         </GlassSurface>
                     </Animated.View>
                 </Animated.View>
