@@ -31,6 +31,7 @@
 - ThemeSet 至少覆盖冷启动、热重入、从最近任务划掉后启动、上下中段与边界反向、切到 HyperOS 再切回 Liquid Glass。顶栏必须动态采样滑过的正文且无错位/拉伸。Home、Settings、Question、Storage 同一 Release 至少做回归；测试 Storage 删除弹窗只打开/取消，不能真的删除内容或误触用户数据。
 - ADB 合成手势不是物理手指测试，真实手感验证应另外报告。运行 `npm run typecheck`、`npm run lint`、`npm test`、`git diff --check`；Release 构建用 `npm run android:release:arm64`。自动化测试/长期脚本保留，不要将 `.tsx` 实验源快照放进 TypeScript 编译范围。
 - **Liquid Glass 像素复刻验收特别注意**：`referenceParity` 的背景采样边界 `opticalInsets` 不能凭直觉把各层延伸范围相加改为 `max`：2026-10-16 同设备截图实测小胶囊 MAE 从 2.653 恶化到 3.061，玻璃内部也改变约 0.8/255；恢复旧边界后 MAE 回到 2.653。geometry-only 高光等局部裁剪不应改变有效采样坐标。6 种静态标准图和交互状态要分开验证；静态参考图禁止用来给按下态打分。
+- **Metro 失效会伪装成“改动没生效”**：watchman watch 掉线后 Metro 会打出 `Android Bundled ... (1 module)`，App 于是加载旧 bundle，代码改动看起来完全没上机。判断标准是健康构建应显示约 3000 个模块；出现 `(1 module)` 时必须 `pkill -f "expo start"`、`watchman watch-del/watch-project <项目根>` 后重新 `expo start --clear`，并在截图前核对 bundle 行数与 `adb reverse --list`。
 - **ADB 深链接转义**：`adb shell am start -d` 的 URL 包含 `&` 时，必须通过 `shlex.quote(uri)` 等方式保护远端 Shell，否则后续 `profile`/`progress` 参数会被静默丢掉。验收脚本必须从 `dumpsys activity activities` 核对真实 `dat=` Intent；曾有六张“交互截图”仅状态栏不同，玻璃像素完全相同，属于无效证据。详见 `docs/engineering/liquid-glass-takeover-20261016.md`。
 
 

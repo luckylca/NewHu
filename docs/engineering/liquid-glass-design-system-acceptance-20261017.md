@@ -70,6 +70,27 @@ nested interactive layer is unreachable for touch: logcat showed the card receiv
 the dialog. With the scope in place `onPressIn`/`onPress` fire and a 1.6s press paints a ~28k-pixel press
 indication inside the button bounds; the dialog parity is unchanged (4.72 light / 4.13 dark).
 
+### Selected tab glass: why it still has no lens
+
+The pinned indicator (`build-bottom-tabs.ts`, Layer 3) is a transparent lens drawn **on top of the tab labels**:
+`refractionHeight 10dp`, `refractionAmount -14dp`, no blur, no vibrancy, `tintColor [0,0,0,0]`,
+`surfaceColor [0,0,0,0]`, `Highlight.Default` at `alpha 0.5`, chromatic aberration on, inner/outer shadow gated by
+the drag press progress, and a `dimColor @ 0.1` rect at rest. Its backdrop is a scene texture that already
+contains the labels, so it refracts them.
+
+Three implementations were measured against the fixture (full MAE / indicator-region MAE):
+
+| Indicator | Full | Indicator region |
+|---|---|---|
+| Flat plate, no lens (current) | **1.85** | **4.84** |
+| Pinned lens, backdrop-only sampling | 2.48 | 14.31 |
+| Pinned lens, `inlineBackdrop` owning the labels | 2.99 | 28.41 |
+
+Our surface samples the native route scene, so a real lens distorts the wallpaper instead of the labels and
+scores worse than the flat plate. Reproducing the reference needs the surface to composite sibling content into
+its sampling input (the reference's `CombinedBackdrop`). That is an engine gap, not a styling parameter, so the
+flat plate is kept until it is implemented.
+
 ### Re-measurement note (2026-10-18)
 
 Every number in the table above was re-measured after the interaction fixes in this document: button 2.64,
