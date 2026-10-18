@@ -6,6 +6,9 @@ import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * Design System Button.
@@ -40,6 +43,11 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
     const c = theme.components.button;
     const useGlassMaterial = theme.presentation.controls.buttonMaterial === 'glass' && theme.glass.enabled && !embeddedInGlassOverlay;
     const pressMotion = useGlassPressMotion();
+    // Non-glass buttons have no native optics to animate, so the press shows as
+    // a small scale plus the veil; glass buttons keep the native optical press.
+    const pressScaleStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: useGlassMaterial ? 1 : 1 - pressMotion.progress.value * 0.035 }],
+    }), [useGlassMaterial, pressMotion.progress]);
 
     const backgroundColor = disabled
         ? type === 'primary'
@@ -75,7 +83,7 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
     );
 
     const button = (
-        <Pressable
+        <AnimatedPressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !!disabled }}
             disabled={disabled}
@@ -96,6 +104,7 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
                     overflow: 'hidden',
                 },
                 useGlassMaterial ? undefined : style,
+                pressScaleStyle,
             ]}
         >
             {useGlassMaterial && type === 'primary' ? (
@@ -104,7 +113,15 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
                     style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: c.radius, backgroundColor: theme.colors.primary, opacity: 0.14 }}
                 />
             ) : null}
-            <PressIndication pressed={pressMotion.progress} color={theme.colors.onBackground} radius={c.radius} />
+            <PressIndication
+                pressed={pressMotion.progress}
+                color={theme.colors.onBackground}
+                radius={c.radius}
+                // Non-glass buttons have no native optics, so the veil carries
+                // the whole press feedback and needs to be visible; the pinned
+                // dialog buttons brighten by roughly a fifth on press.
+                intensity={useGlassMaterial ? 0.1 : 0.18}
+            />
             <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }, contentStyle]}>
                 {isString ? (
                     <Text type="button" color={textColor}>
@@ -114,7 +131,7 @@ export const Button = memo(function Button({ type = 'default', onPress, disabled
                     children
                 )}
             </View>
-        </Pressable>
+        </AnimatedPressable>
     );
 
     if (useGlassMaterial) {

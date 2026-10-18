@@ -14,6 +14,8 @@ export interface PressIndicationProps {
      *  the overlay is inside a rounded parent, since it is absolute-filled). */
     radius?: number;
     style?: StyleProp<ViewStyle>;
+    /** Peak opacity of the veil at full press. */
+    intensity?: number;
 }
 
 /**
@@ -27,9 +29,9 @@ export interface PressIndicationProps {
  *
  * Implemented as an absolute-filled overlay View (RN has no ::after).
  */
-export function PressIndication({ pressed, color, radius, style }: PressIndicationProps) {
+export function PressIndication({ pressed, color, radius, style, intensity = 0.1 }: PressIndicationProps) {
     const animatedStyle = useAnimatedStyle(() => ({
-        opacity: withTiming(pressed.value * 0.1, pressIndication),
+        opacity: withTiming(pressed.value * intensity, pressIndication),
     }));
 
     return (
