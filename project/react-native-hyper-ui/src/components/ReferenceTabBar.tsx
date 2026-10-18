@@ -9,7 +9,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     runOnJS,
     useAnimatedStyle,
-    useDerivedValue,
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
@@ -61,7 +60,6 @@ export function FlightIcon({ size = 24, color }: { size?: number; color: string 
 const DEFAULT_HEIGHT = 64;
 const DEFAULT_INSET = 4;
 const SELECTION_SPRING = { damping: 24, stiffness: 320, mass: 0.7 };
-const PRESS_SPRING = { damping: 26, stiffness: 520, mass: 0.6 };
 
 export const ReferenceTabBar = memo(function ReferenceTabBar({
     items,
@@ -159,10 +157,6 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
             dragging.value = 0;
             moved.value = 0;
         });
-
-    const pressProgress = useDerivedValue<number>(() => (
-        withSpring(pressed.value === 1 || dragging.value === 1 ? 1 : 0, PRESS_SPRING)
-    ), [dragging, pressed]);
 
     const indicatorStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: indicatorInset + fraction.value * tabW }],
@@ -302,7 +296,11 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
                                 sampling="backdrop"
                                 interactive={false}
                                 pointerEvents="none"
-                                opticalProgress={pressProgress}
+                                // Pinned reference: holding a tab changes nothing
+                                // (measured 0 changed pixels upstream), so the
+                                // indicator must not pop its optics on press.
+                                // Only translation drives the look.
+                                opticalProgress={undefined}
                                 materialOverrides={{
                                     opticsModel: 'referenceParity',
                                     referenceHighlightStyle: 'default',
