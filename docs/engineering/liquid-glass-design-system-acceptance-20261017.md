@@ -70,6 +70,18 @@ nested interactive layer is unreachable for touch: logcat showed the card receiv
 the dialog. With the scope in place `onPressIn`/`onPress` fire and a 1.6s press paints a ~28k-pixel press
 indication inside the button bounds; the dialog parity is unchanged (4.72 light / 4.13 dark).
 
+### Re-measurement note (2026-10-18)
+
+Every number in the table above was re-measured after the interaction fixes in this document: button 2.64,
+toggle 1.16, slider 1.17, bottom tabs 1.85, dialog 4.72, control center 4.46, scroll container 1.77,
+playground 4.84, progressive blur 1.73 — all unchanged. Adaptive luminance measured **4.87** (recorded: 1.91).
+
+That stage samples wallpaper luminance through the shader, and the working tree currently carries an
+in-progress change set from another session in the glass engine itself
+(`ReferenceParityGlassShader.kt` +111 lines, `GlassSurface.tsx` +90, plus `nativeGlassViews.ts`,
+`types.ts` and three Kotlin view files), so the drift cannot be attributed to the design-system changes
+in this document. Re-measure on a clean glass tree before treating 4.87 as a regression.
+
 ## Magnifier: what is still missing
 
 The pinned `build-magnifier.ts` renders a 128x96 capsule whose content is the backdrop **magnified 1.5x and
