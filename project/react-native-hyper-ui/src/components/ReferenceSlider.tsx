@@ -217,7 +217,12 @@ export const ReferenceSlider = memo(function ReferenceSlider({
 });
 ReferenceSlider.displayName = 'ReferenceSlider';
 
+// Marked as a worklet: `positionToFraction` / `seek` run on the UI thread and
+// call it while dragging. Without the directive Reanimated throws
+// "[Worklets] Tried to synchronously call a non-worklet function" and the
+// process aborts the moment the knob is grabbed.
 function clamp01(value: number) {
+    'worklet';
     return Math.max(0, Math.min(1, value));
 }
 

@@ -34,6 +34,10 @@ export interface AppSwitchProps {
 
 const LEGACY_THUMB_TRAVEL = 21; // 25 - 4
 const SCALE_HOVER_PRESS = 1.127;
+// Pinned LiquidToggle (DampedDragAnimation.kt) drives the knob layer to
+// scale 1.5 while pressed — a much larger pop than the Miuix hover scale, and
+// the reason the reference knob visibly balloons under the finger.
+const SCALE_REFERENCE_PRESS = 1.5;
 
 export const Switch = React.memo(function Switch({ value = false, onValueChange, disabled = false, interactive = true, referenceBackdropColor }: AppSwitchProps) {
     const theme = useTheme();
@@ -91,11 +95,13 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
 
     const toggleFraction = useDerivedValue(() => Math.max(0, Math.min(1, thumbX.value / thumbTravel)), [thumbTravel, thumbX]);
 
+    const pressScale = referenceGlass ? SCALE_REFERENCE_PRESS : SCALE_HOVER_PRESS;
+
     const thumbScale = useDerivedValue(() => {
         if (disabled) return 1;
         const target =
             pressed.value === 1 || dragging.value === 1 || Math.abs(dragOffset.value) > 0.01
-                ? SCALE_HOVER_PRESS
+                ? pressScale
                 : 1;
         return reducedMotion ? 1 : withSpring(target, switchThumbScale);
     });
