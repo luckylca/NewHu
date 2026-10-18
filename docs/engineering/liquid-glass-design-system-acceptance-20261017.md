@@ -70,26 +70,30 @@ nested interactive layer is unreachable for touch: logcat showed the card receiv
 the dialog. With the scope in place `onPressIn`/`onPress` fire and a 1.6s press paints a ~28k-pixel press
 indication inside the button bounds; the dialog parity is unchanged (4.72 light / 4.13 dark).
 
-### Selected tab glass: why it still has no lens
+### Selected tab glass: the indicator lens
 
-The pinned indicator (`build-bottom-tabs.ts`, Layer 3) is a transparent lens drawn **on top of the tab labels**:
+The pinned indicator (`build-bottom-tabs.ts`, Layer 3) is a transparent lens drawn on top of the tab labels:
 `refractionHeight 10dp`, `refractionAmount -14dp`, no blur, no vibrancy, `tintColor [0,0,0,0]`,
 `surfaceColor [0,0,0,0]`, `Highlight.Default` at `alpha 0.5`, chromatic aberration on, inner/outer shadow gated by
-the drag press progress, and a `dimColor @ 0.1` rect at rest. Its backdrop is a scene texture that already
-contains the labels, so it refracts them.
+the drag press progress, and a `dimColor @ 0.1` rect at rest.
 
-Three implementations were measured against the fixture (full MAE / indicator-region MAE):
+Our surface samples the native route scene, not sibling labels, so a pixel-exact port of those values pulls the
+wallpaper into the capsule and looks wrong. The stage takes a sweep override (`?ih=&ia=&bl=&sa=&hi=&sc=`), and
+these were measured on device against `fixture-BottomTabs.png` (indicator region / page):
 
-| Indicator | Full | Indicator region |
+| Indicator | Indicator region | Page |
 |---|---|---|
-| Flat plate, no lens (current) | **1.85** | **4.84** |
-| Pinned lens, backdrop-only sampling | 2.48 | 14.31 |
-| Pinned lens, `inlineBackdrop` owning the labels | 2.99 | 28.41 |
+| Flat plate, no lens (before) | 4.16 | 1.85 |
+| Pinned lens, clear surface, no blur | 63.2 | 62.6 |
+| Lens 10/-14, blur 4, sat 1.25, tinted surface | **5.46** | **1.94** |
+| Lens 10/-14, blur 8, sat 1.5, tinted surface | 9.25 | 1.97 |
+| Lens 6/-8, clear surface | 14.1 | 2.08 |
+| Lens 14/-20, clear surface | 13.2 | 2.06 |
 
-Our surface samples the native route scene, so a real lens distorts the wallpaper instead of the labels and
-scores worse than the flat plate. Reproducing the reference needs the surface to composite sibling content into
-its sampling input (the reference's `CombinedBackdrop`). That is an engine gap, not a styling parameter, so the
-flat plate is kept until it is implemented.
+Shipped: lens 10/-14, blur 4, saturation 1.25, chromatic aberration 1, highlight 0.5, container tint underneath —
+a real lens at a 1.3-point regional cost. Against the flat plate the capsule interior changes 745 px with the
+distortion weighted toward the rim, so the lens is bending content rather than fading it. Dark mode measures
+5.46 → 7.45 in the indicator region and 2.03 → 2.06 on the page.
 
 ### Re-measurement note (2026-10-18)
 
