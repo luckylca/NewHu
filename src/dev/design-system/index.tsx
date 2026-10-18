@@ -1,0 +1,133 @@
+import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ThemeProvider, liquidGlassDarkTheme, liquidGlassLightTheme, useTheme } from '@/src/ui/theme';
+import { MotionProvider } from '@/src/ui/motion';
+import {
+    GlassAppearanceProvider,
+    GlassMaterialProvider,
+} from '@newhu/react-native-liquid-glass';
+import type { GlassQuality } from '@newhu/react-native-liquid-glass';
+import { DesignSystemGallery } from './gallery';
+import { REFERENCE_STAGE_COMPONENTS } from './reference-stages';
+import {
+    BACKGROUND_LABELS,
+    StageToolbar,
+    StageViewport,
+    nextBackground,
+    parseBackground,
+    parseReferenceKey,
+    ReferenceBackdrop,
+    type PreviewBackground,
+    type ReferenceKey,
+} from './shared';
+
+/**
+ * Liquid Glass design-system preview.
+ *
+ * Two entry points share one rendering stack:
+ *   /dev/design-system                     complete component gallery
+ *   /dev/design-system?reference=<key>     single-component reference stage
+ *
+ * Query parameters used by capture automation:
+ *   dark=0|1        force light/dark theme
+ *   background=fixture|split|solid
+ *   chrome=0        hide the control overlay for clean pixel captures
+ *   y=<dp>          initial stage offset
+ *   quality=high|balanced|fallback
+ */
+export default function DesignSystemPreviewRoute() {
+    const params = useLocalSearchParams<{
+        reference?: string | string[];
+        dark?: string | string[];
+        background?: string | string[];
+        chrome?: string | string[];
+        y?: string | string[];
+        quality?: string | string[];
+    }>();
+    const appTheme = useTheme();
+    const reference = parseReferenceKey(params.reference);
+    const queryDark = Array.isArray(params.dark) ? params.dark[0] : params.dark;
+    const queryQuality = Array.isArray(params.quality) ? params.quality[0] : params.quality;
+    const queryY = Number(Array.isArray(params.y) ? params.y[0] : params.y);
+    const queryChrome = Array.isArray(params.chrome) ? params.chrome[0] : params.chrome;
+    const [dark, setDark] = useState(queryDark === '1' ? true : queryDark === '0' ? false : appTheme.dark);
+    const [background, setBackground] = useState<PreviewBackground>(() => parseBackground(params.background));
+    const [quality, setQuality] = useState<GlassQuality>(
+        queryQuality === 'balanced' || queryQuality === 'fallback' ? queryQuality : 'high',
+    );
+    const [reducedMotion, setReducedMotion] = useState(false);
+    const [offsetY, setOffsetY] = useState(Number.isFinite(queryY) ? queryY : 0);
+    const showChrome = queryChrome !== '0';
+    const previewTheme = dark ? liquidGlassDarkTheme : liquidGlassLightTheme;
+
+    const openReference = useCallback((key: ReferenceKey) => {
+        router.push({ pathname: '/dev/design-system', params: { reference: key } });
+    }, []);
+    const cycleBackground = useCallback(() => {
+        setBackground((current) => nextBackground(current));
+    }, []);
+
+    const Stage = reference === 'gallery' ? null : REFERENCE_STAGE_COMPONENTS[reference] ?? null;
+
+    return (
+        <ThemeProvider value={previewTheme}>
+            <GlassAppearanceProvider
+                tokens={{ ...previewTheme.glass, quality }}
+                dark={dark}
+                reducedMotion={reducedMotion}
+            >
+                <MotionProvider reduced={reducedMotion}>
+                    <GlassMaterialProvider
+                        tokens={{ ...previewTheme.glass, quality }}
+                        dark={dark}
+                        reducedMotion={reducedMotion}
+                        backdrop={<ReferenceBackdrop background={background} dark={dark} />}
+                        themeBackdrop={<ReferenceBackdrop background={background} dark={dark} />}
+                        themeBackdropRevision={`design-system-preview-v2-${background}-${dark ? 'dark' : 'light'}`}
+                        inlineBackdropByDefault
+                        defaultSamplingSource="themeBackdrop"
+                        style={{ flex: 1, backgroundColor: 'transparent' }}
+                    >
+                        <View style={{ flex: 1 }}>
+                            {Stage ? (
+                                <StageViewport
+                                    background={background}
+                                    dark={dark}
+                                    offsetY={offsetY}
+                                    toolbar={showChrome ? (
+                                        <StageToolbar
+                                            title={`${reference} · ${BACKGROUND_LABELS[background]}`}
+                                            subtitle={`${dark ? 'dark' : 'light'} · ${quality}`}
+                                            onBack={() => router.replace('/dev/design-system')}
+                                            dark={dark}
+                                            onDarkChange={setDark}
+                                            background={background}
+                                            onCycleBackground={cycleBackground}
+                                            offsetY={offsetY}
+                                            onOffsetY={setOffsetY}
+                                        />
+                                    ) : undefined}
+                                >
+                                    <Stage dark={dark} chrome={showChrome} />
+                                </StageViewport>
+                            ) : (
+                                <DesignSystemGallery
+                                    dark={dark}
+                                    onDarkChange={setDark}
+                                    background={background}
+                                    onCycleBackground={cycleBackground}
+                                    quality={quality}
+                                    onQualityChange={setQuality}
+                                    reducedMotion={reducedMotion}
+                                    onReducedMotionChange={setReducedMotion}
+                                    onOpenReference={openReference}
+                                />
+                            )}
+                        </View>
+                    </GlassMaterialProvider>
+                </MotionProvider>
+            </GlassAppearanceProvider>
+        </ThemeProvider>
+    );
+}

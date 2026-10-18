@@ -28,12 +28,14 @@ export interface AppSwitchProps {
     disabled?: boolean;
     /** 在整行可点击时关闭开关自身手势，避免一次点击触发两次切换。 */
     interactive?: boolean;
+    /** Solid outer backdrop for the reference CombinedBackdrop path inside a card. */
+    referenceBackdropColor?: string;
 }
 
 const LEGACY_THUMB_TRAVEL = 21; // 25 - 4
 const SCALE_HOVER_PRESS = 1.127;
 
-export const Switch = React.memo(function Switch({ value = false, onValueChange, disabled = false, interactive = true }: AppSwitchProps) {
+export const Switch = React.memo(function Switch({ value = false, onValueChange, disabled = false, interactive = true, referenceBackdropColor }: AppSwitchProps) {
     const theme = useTheme();
     const reducedMotion = useReducedMotionPreference();
     const c = theme.components.switch;
@@ -63,10 +65,12 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
     }, [disabled, onValueChange, checked]);
 
     // ---- track color (spring-driven) ----
+    const referenceTrackOff = theme.dark ? 'rgba(120,120,128,0.36)' : 'rgba(120,120,128,0.2)';
+    const referenceTrackOn = theme.dark ? '#30D158' : '#34C759';
     const trackTarget = referenceGlass
         ? checked
-            ? (theme.dark ? '#30D158' : '#34C759')
-            : (theme.dark ? 'rgba(120,120,128,0.36)' : 'rgba(120,120,120,0.2)')
+            ? referenceTrackOn
+            : referenceTrackOff
         : disabled
         ? checked
             ? theme.colors.disabledPrimary
@@ -84,6 +88,8 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
         if (dragging.value === 1) return baseX + dragOffset.value;
         return reducedMotion ? baseX : withSpring(baseX, switchThumbOffset);
     });
+
+    const toggleFraction = useDerivedValue(() => Math.max(0, Math.min(1, thumbX.value / thumbTravel)), [thumbTravel, thumbX]);
 
     const thumbScale = useDerivedValue(() => {
         if (disabled) return 1;
@@ -193,10 +199,16 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
                         interactive={false}
                         pointerEvents="none"
                         opticalProgress={glassPressProgress}
+                        opticalToggleFraction={toggleFraction}
                         materialOverrides={{
                             opticsModel: 'referenceParity',
                             referenceHighlightStyle: 'ambient',
                             referenceInteractionProfile: 'toggle',
+                            referenceToggleTrackColorOff: referenceTrackOff,
+                            referenceToggleTrackColorOn: referenceTrackOn,
+                            referenceToggleTrackWidth: trackWidth,
+                            referenceToggleTrackHeight: c.height,
+                            referenceToggleSolidBackdropColor: referenceBackdropColor,
                             radius: 12,
                             blurRadius: 8,
                             refractionHeight: 5,
@@ -215,7 +227,7 @@ export const Switch = React.memo(function Switch({ value = false, onValueChange,
                     />
                 ) : null}
             </Animated.View>
-            {!checked ? (
+            {!checked && !referenceGlass ? (
                 <Animated.View
                     pointerEvents="none"
                     style={{
