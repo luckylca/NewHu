@@ -162,15 +162,13 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
         transform: [{ translateX: indicatorInset + fraction.value * tabW }],
     }));
 
-    const idleStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
-    const lensStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 1 : 0, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
-    const dimStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
+    // Measured upstream (fixture-BottomTabs-press vs -rest): holding a tab
+    // changes ZERO pixels, and the capture path is deterministic (rest vs rest
+    // is also zero). So the indicator must never swap to a "pressed lens" or
+    // dim its content: only its translation animates.
+    const idleStyle = useAnimatedStyle(() => ({ opacity: 1 }), []);
+    const lensStyle = useAnimatedStyle(() => ({ opacity: 0 }), []);
+    const dimStyle = useAnimatedStyle(() => ({ opacity: 1 }), []);
     const accentRowStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: -fraction.value * tabW }],
     }));
