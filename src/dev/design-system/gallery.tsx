@@ -44,12 +44,13 @@ export interface GalleryProps {
 }
 
 function Section({ title, summary, children }: { title: string; summary?: string; children: React.ReactNode }) {
-    const theme = useTheme();
     return (
         <View style={{ marginBottom: 22 }}>
             <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>
-                <Text type="title4" weight="medium" color={theme.colors.onSurface}>{title}</Text>
-                {summary ? <Text type="footnote2" color={theme.colors.onSurfaceVariantSummary}>{summary}</Text> : null}
+                {/* Always light: every gallery section sits on the readability
+                    scrim above the wallpaper, in both themes. */}
+                <Text type="title4" weight="medium" color="#FFFFFF">{title}</Text>
+                {summary ? <Text type="footnote2" color="rgba(255,255,255,0.76)">{summary}</Text> : null}
             </View>
             {children}
         </View>
@@ -92,6 +93,22 @@ export function DesignSystemGallery({
 
     return (
         <View style={{ flex: 1 }}>
+            {/* Readability scrim. The gallery chrome used to sit straight on the
+                wallpaper, so the section copy was unreadable over the bright
+                fixture. The pinned catalog page keeps its own page background
+                solid for exactly this reason; the per-component reference
+                stages stay untouched so their pixel comparisons are unaffected. */}
+            <View
+                pointerEvents="none"
+                style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: dark ? 'rgba(6,9,14,0.82)' : 'rgba(10,15,24,0.62)',
+                }}
+            />
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 48 + insets.bottom }}
