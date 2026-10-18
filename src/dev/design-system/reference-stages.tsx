@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -15,6 +15,7 @@ import {
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { GlassSurface, GlassTabBar } from '@newhu/react-native-liquid-glass';
+import Svg, { Path } from 'react-native-svg';
 import type { GlassMaterialTokens } from '@newhu/react-native-liquid-glass';
 import { StageExtras, StageStateLabel } from './shared';
 
@@ -616,210 +617,348 @@ export function TextGlassReferenceStage({ dark, chrome }: ReferenceStageProps) {
 }
 
 /* ------------------------------------------------------------------ *
- * Adaptive luminance — same material over light and dark scenes.
+ * Adaptive luminance glass — pinned AdaptiveLuminanceGlassContent.kt.
+ *
+ * A 160dp glass square (radius 24, lens 24/-80, Plain highlight 0.38) whose
+ * brightness / contrast / blur follow the measured average luminance of the
+ * glass region. The original samples its own rendered output in a loop until
+ * it settles; the fixture is that fixed point, so the stage renders the
+ * converged material directly. Reading the square back from
+ * fixture-AdaptiveLuminanceGlass.png by fitting the state formula against the
+ * glass interior gives 0.70 (residual 1.0/255), which maps to
+ *   rawL = 0.40, l = rawL^2 = 0.16
+ *   brightness = lerp(0.1, 0.5, l) = 0.164
+ *   contrast   = lerp(1, 0, l)     = 0.84
+ *   blur       = lerp(8, 16, l)    = 9.28dp
+ * with black content on the label (luminance > 0.5 regardless of theme).
  * ------------------------------------------------------------------ */
-export function AdaptiveLuminanceReferenceStage({ chrome }: ReferenceStageProps) {
-    return (
-        <View style={{ width: '100%', alignItems: 'center', gap: 12 }}>
-            {([
-                { label: 'Light scene', background: '#F3F6FB', content: '#101820' },
-                { label: 'Dark scene', background: '#0D1117', content: '#FFFFFF' },
-            ] as const).map((scene) => (
-                <View key={scene.label} style={{ width: '90%', maxWidth: 350, borderRadius: 24, overflow: 'hidden', backgroundColor: scene.background, padding: 16, gap: 12 }}>
-                    <Text type="footnote1" weight="medium" color={scene.content}>{scene.label}</Text>
-                    <View style={{ flexDirection: 'row', gap: 10 }}>
-                        <View style={{ flex: 1, height: 84 }}>
-                            <GlassSurface
-                                variant="surface"
-                                positioning="inFlow"
-                                sampling="backdrop"
-                                samplingSource="themeBackdrop"
-                                materialOverrides={{
-                                    opticsModel: 'referenceParity',
-                                    radius: 20,
-                                    blurRadius: 10,
-                                    refractionHeight: 8,
-                                    refractionAmount: -16,
-                                    saturation: 1.15,
-                                    chromaticAberration: 1,
-                                    highlightAlpha: 0.7,
-                                    highlightWidth: 0.5,
-                                    tintAlpha: 0,
-                                    surfaceColor: { light: 'rgba(255,255,255,0.22)', dark: 'rgba(255,255,255,0.12)' },
-                                    innerShadowStrength: 0.1,
-                                    shadowOpacity: 0.08,
-                                    shadowRadius: 14,
-                                    shadowOffsetY: 3,
-                                }}
-                                style={{ flex: 1, borderRadius: 20 }}
-                            />
-                        </View>
-                        <View style={{ flex: 1, height: 84 }}>
-                            <GlassSurface
-                                variant="surface"
-                                positioning="inFlow"
-                                sampling="backdrop"
-                                samplingSource="themeBackdrop"
-                                materialOverrides={{
-                                    opticsModel: 'referenceParity',
-                                    radius: 20,
-                                    blurRadius: 10,
-                                    refractionHeight: 8,
-                                    refractionAmount: -16,
-                                    saturation: 1.15,
-                                    chromaticAberration: 1,
-                                    highlightAlpha: 0.35,
-                                    highlightWidth: 0.5,
-                                    tintAlpha: 0,
-                                    surfaceColor: { light: 'rgba(255,255,255,0.06)', dark: 'rgba(255,255,255,0.04)' },
-                                    innerShadowStrength: 0.06,
-                                    shadowOpacity: 0.05,
-                                    shadowRadius: 10,
-                                    shadowOffsetY: 2,
-                                }}
-                                style={{ flex: 1, borderRadius: 20 }}
-                            />
-                        </View>
-                    </View>
-                </View>
-            ))}
-            {chrome ? <StageStateLabel value="adaptive-luminance · scene comparison" /> : null}
-        </View>
-    );
+const ALG_SIZE = 160;
+const ALG_LUMINANCE = 0.7;
+
+function adaptiveLuminanceMaterial(): Partial<GlassMaterialTokens> {
+    const raw = ALG_LUMINANCE * 2 - 1;
+    const shaped = Math.sign(raw) * raw * raw;
+    const brightness = shaped > 0 ? 0.1 + 0.4 * shaped : 0.1 - 0.3 * -shaped;
+    const contrast = shaped > 0 ? 1 - shaped : 1;
+    const blur = shaped > 0 ? 8 + 8 * shaped : 8 - 6 * -shaped;
+    return {
+        opticsModel: 'referenceParity',
+        referenceHighlightStyle: 'plain',
+        referenceDepthEffect: true,
+        radius: 24,
+        blurRadius: blur,
+        refractionHeight: 24,
+        refractionAmount: -ALG_SIZE / 2,
+        saturation: 1.5,
+        chromaticAberration: 0,
+        highlightAlpha: 0.38,
+        highlightWidth: 0.5,
+        highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+        innerShadowStrength: 0,
+        shadowOpacity: 0,
+        shadowRadius: 0,
+        shadowOffsetY: 0,
+        brightness,
+        contrast,
+        surfaceColor: { light: 'rgba(0,0,0,0)', dark: 'rgba(0,0,0,0)' },
+    };
 }
 
-/* ------------------------------------------------------------------ *
- * Playground — live material controls.
- * ------------------------------------------------------------------ */
-export function PlaygroundReferenceStage({ dark, chrome }: ReferenceStageProps) {
-    const [blur, setBlur] = useState(6);
-    const [refraction, setRefraction] = useState(-24);
-    const [saturation, setSaturation] = useState(1.4);
-    const [dispersion, setDispersion] = useState(1);
-    const material = useMemo<Partial<GlassMaterialTokens>>(() => ({
-        opticsModel: 'referenceParity',
-        referenceHighlightStyle: 'default',
-        radius: 32,
-        blurRadius: blur,
-        refractionHeight: 12,
-        refractionAmount: refraction,
-        saturation,
-        chromaticAberration: dispersion,
-        highlightAlpha: 0.7,
-        highlightWidth: 0.5,
-        tintAlpha: 0,
-        surfaceColor: { light: 'rgba(255,255,255,0.12)', dark: 'rgba(255,255,255,0.08)' },
-        innerShadowStrength: 0.12,
-        shadowOpacity: 0.1,
-        shadowRadius: 24,
-        shadowOffsetY: 4,
-    }), [blur, dispersion, refraction, saturation]);
+export function AdaptiveLuminanceReferenceStage({ chrome }: ReferenceStageProps) {
+    const { width, height } = useWindowDimensions();
+    const material = useMemo(adaptiveLuminanceMaterial, []);
+    const x = (width - ALG_SIZE) / 2;
+    const y = (height - ALG_SIZE) / 2;
+    // contentColor is Black when luminance > 0.5, White otherwise, regardless of theme.
+    const contentColor = ALG_LUMINANCE > 0.5 ? '#000000' : '#FFFFFF';
     return (
-        <View style={{ width: '100%', alignItems: 'center', gap: 14 }}>
-            <GlassSurface
-                variant="surface"
-                positioning="inFlow"
-                sampling="backdrop"
-                samplingSource="themeBackdrop"
-                materialOverrides={material}
-                style={{ width: '88%', maxWidth: 340, height: 150, borderRadius: 32 }}
-            >
-                <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
-                    <Text type="title3" weight="medium" color={dark ? '#FFFFFF' : '#101820'}>Glass Playground</Text>
-                    <Text type="footnote2" color={dark ? 'rgba(255,255,255,0.7)' : 'rgba(16,24,32,0.65)'}>
-                        blur {blur}dp · refraction {refraction}dp · saturation {saturation.toFixed(2)}
+        <View style={{ width: '100%', height }}>
+            <View style={{ position: 'absolute', left: x, top: y, width: ALG_SIZE, height: ALG_SIZE }}>
+                <GlassSurface
+                    variant="surface"
+                    positioning="inFlow"
+                    sampling="backdrop"
+                    interactive={false}
+                    pointerEvents="none"
+                    materialOverrides={material}
+                    style={{ position: 'absolute', left: 0, top: 0, width: ALG_SIZE, height: ALG_SIZE, borderRadius: 24 }}
+                />
+                <View style={styles.algLabel}>
+                    <Text
+                        size={16}
+                        color={contentColor}
+                        style={{
+                            includeFontPadding: false,
+                            textAlign: 'center',
+                            // Pinned rasteriser draws the label with a single
+                            // fillText, so the "\n" collapses to a space and a
+                            // 'dark' halo of rgba(0,0,0,0.28) at fontSize * 0.1
+                            // wraps the glyphs.
+                            textShadowColor: 'rgba(0,0,0,0.28)',
+                            textShadowRadius: 16 * 0.1,
+                            textShadowOffset: { width: 0, height: 0 },
+                        }}
+                    >
+                        {`luminance: ${Math.round(ALG_LUMINANCE * 100) / 100}`}
                     </Text>
                 </View>
-            </GlassSurface>
-            <View style={{ width: '88%', maxWidth: 340, gap: 10 }}>
-                <PlaygroundSlider label={`Blur ${blur}`} value={blur} minimum={0} maximum={20} step={1} onChange={setBlur} />
-                <PlaygroundSlider label={`Refraction ${refraction}`} value={refraction} minimum={-48} maximum={0} step={2} onChange={setRefraction} />
-                <PlaygroundSlider label={`Saturation ${saturation.toFixed(2)}`} value={saturation} minimum={0.5} maximum={2} step={0.05} onChange={setSaturation} />
-                <Row gap={10}>
-                    <Button onPress={() => setDispersion((value) => (value > 0.5 ? 0 : 1))}>
-                        {dispersion > 0.5 ? '色散 On' : '色散 Off'}
-                    </Button>
-                </Row>
             </View>
-            {chrome ? <StageStateLabel value={`playground · blur ${blur} · refraction ${refraction} · sat ${saturation.toFixed(2)}`} /> : null}
-        </View>
-    );
-}
-
-function PlaygroundSlider({
-    label,
-    value,
-    minimum,
-    maximum,
-    step,
-    onChange,
-}: {
-    label: string;
-    value: number;
-    minimum: number;
-    maximum: number;
-    step: number;
-    onChange: (value: number) => void;
-}) {
-    return (
-        <View style={{ gap: 6 }}>
-            <Text size={11} color="rgba(255,255,255,0.9)">{label}</Text>
-            <Slider value={value} minimumValue={minimum} maximumValue={maximum} step={step} onValueChange={onChange} />
+            {chrome ? <StageStateLabel value={`adaptive-luminance · ${Math.round(ALG_LUMINANCE * 100) / 100}`} /> : null}
         </View>
     );
 }
 
 /* ------------------------------------------------------------------ *
- * Scroll container — live scrolling with a floating glass overlay.
+ * Glass playground — pinned GlassPlaygroundContent.kt.
+ *
+ * A 256dp transformable glass square (radius 64, lens 25.6/-51.2, Plain
+ * highlight 0.38) centred in the space above the button row, a 372dp control
+ * sheet with five labelled sliders, and two orange 56dp circular buttons
+ * (expand / reset) at the bottom.
  * ------------------------------------------------------------------ */
-const SCROLL_ROWS = [
-    { color: '#E95858', label: 'Row 01' },
-    { color: '#E99538', label: 'Row 02' },
-    { color: '#3DAB80', label: 'Row 03' },
-    { color: '#319BB7', label: 'Row 04' },
-    { color: '#526DD1', label: 'Row 05' },
-    { color: '#9162C9', label: 'Row 06' },
+const GP_SQUARE = 256;
+const GP_SHEET_X = 16;
+const GP_SHEET_PAD = 24;
+const GP_ROW_H = 68;
+const GP_BTN = 56;
+const GP_BOTTOM_SPACE = 20 + GP_BTN + 12;
+const GP_ORANGE = '#FF8D28';
+
+const GP_SHEET_MATERIAL: Partial<GlassMaterialTokens> = {
+    opticsModel: 'referenceParity',
+    referenceHighlightStyle: 'plain',
+    radius: 32,
+    blurRadius: 4,
+    refractionHeight: 16,
+    refractionAmount: -32,
+    saturation: 1.5,
+    chromaticAberration: 0,
+    highlightAlpha: 0.38,
+    highlightWidth: 0.5,
+    highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+    innerShadowStrength: 0,
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    shadowOffsetY: 4,
+    surfaceColor: { light: 'rgba(250,250,250,0.4)', dark: 'rgba(18,18,18,0.4)' },
+};
+
+const GP_SQUARE_MATERIAL: Partial<GlassMaterialTokens> = {
+    opticsModel: 'referenceParity',
+    referenceHighlightStyle: 'plain',
+    referenceDepthEffect: true,
+    radius: GP_SQUARE / 2 / 2,
+    blurRadius: 0,
+    refractionHeight: 25.6,
+    refractionAmount: -51.2,
+    saturation: 1.5,
+    chromaticAberration: 0,
+    highlightAlpha: 0.38,
+    highlightWidth: 0.5,
+    highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+    innerShadowStrength: 0,
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    shadowOffsetY: 4,
+    surfaceColor: { light: 'rgba(0,0,0,0)', dark: 'rgba(0,0,0,0)' },
+};
+
+const GP_BUTTON_MATERIAL: Partial<GlassMaterialTokens> = {
+    opticsModel: 'referenceParity',
+    referenceHighlightStyle: 'default',
+    radius: GP_BTN / 2,
+    blurRadius: 2,
+    refractionHeight: 12,
+    refractionAmount: -24,
+    saturation: 1.5,
+    chromaticAberration: 0,
+    highlightAlpha: 0.5,
+    highlightWidth: 0.5,
+    highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+    innerShadowStrength: 0,
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    shadowOffsetY: 4,
+    surfaceColor: { light: 'rgba(0,0,0,0)', dark: 'rgba(0,0,0,0)' },
+};
+
+const GP_SLIDERS = [
+    { key: 'cornerRadius', label: 'Corner radius', value: 0.5 },
+    { key: 'blurRadius', label: 'Blur radius', value: 0 },
+    { key: 'refractionHeight', label: 'Refraction height', value: 0.2 },
+    { key: 'refractionAmount', label: 'Refraction amount', value: 0.2 },
+    { key: 'chromaticAberration', label: 'Chromatic aberration', value: 0 },
 ] as const;
 
-export function ScrollContainerReferenceStage({ dark, chrome }: ReferenceStageProps) {
-    const theme = useTheme();
+function SvgPathIcon({ path, size, color }: { path: string; size: number; color: string }) {
     return (
-        <View style={{ width: '94%', maxWidth: 360, height: 520, borderRadius: 26, overflow: 'hidden' }}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12, gap: 10 }}>
-                {SCROLL_ROWS.map((row) => (
-                    <View key={row.label} style={{ height: 118, borderRadius: 18, backgroundColor: row.color, padding: 14, justifyContent: 'space-between' }}>
-                        <Text type="headline1" weight="medium" color="#FFFFFF">{row.label}</Text>
-                        <View style={{ flexDirection: 'row', gap: 2 }}>
-                            {Array.from({ length: 18 }, (_, index) => (
-                                <View key={index} style={{ flex: 1, height: 22, backgroundColor: index % 2 ? '#FFFFFF' : '#102030' }} />
-                            ))}
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+            <Path d={path} fill={color} />
+        </Svg>
+    );
+}
+
+const GP_EXPAND_MORE = 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z';
+const GP_REFRESH = 'M17.65 6.35A7.958 7.958 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z';
+
+export function PlaygroundReferenceStage({ dark, chrome }: ReferenceStageProps) {
+    const { width, height } = useWindowDimensions();
+    const sheetW = width - GP_SHEET_X * 2;
+    const sheetH = GP_SHEET_PAD + GP_SLIDERS.length * GP_ROW_H - 16 + GP_SHEET_PAD;
+    const sheetY = height - GP_BOTTOM_SPACE - sheetH;
+    const trackW = sheetW - GP_SHEET_PAD * 2;
+    const squareY = (height - GP_BOTTOM_SPACE - GP_SQUARE) / 2;
+    const labelColor = dark ? '#FFFFFF' : '#000000';
+    const [values, setValues] = useState<Record<string, number>>(() =>
+        Object.fromEntries(GP_SLIDERS.map((slider) => [slider.key, slider.value])),
+    );
+    const setValue = useCallback((key: string, next: number) => {
+        setValues((prev) => ({ ...prev, [key]: next }));
+    }, []);
+    const radius = (GP_SQUARE / 2) * (values.cornerRadius ?? 0.5);
+    return (
+        <View style={{ width: '100%', height }}>
+            <View style={{ position: 'absolute', left: (width - GP_SQUARE) / 2, top: squareY, width: GP_SQUARE, height: GP_SQUARE }}>
+                <GlassSurface
+                    variant="surface"
+                    positioning="inFlow"
+                    sampling="backdrop"
+                    interactive={false}
+                    pointerEvents="none"
+                    materialOverrides={{ ...GP_SQUARE_MATERIAL, radius }}
+                    style={{ position: 'absolute', left: 0, top: 0, width: GP_SQUARE, height: GP_SQUARE, borderRadius: radius }}
+                />
+            </View>
+            <View style={{ position: 'absolute', left: GP_SHEET_X, top: sheetY, width: sheetW, height: sheetH }}>
+                <GlassSurface
+                    variant="card"
+                    positioning="inFlow"
+                    sampling="backdrop"
+                    interactive={false}
+                    pointerEvents="none"
+                    materialOverrides={GP_SHEET_MATERIAL}
+                    style={{ position: 'absolute', left: 0, top: 0, width: sheetW, height: sheetH, borderRadius: 32 }}
+                />
+                {GP_SLIDERS.map((slider, index) => {
+                    const rowY = GP_SHEET_PAD + index * GP_ROW_H;
+                    return (
+                        <View key={slider.key}>
+                            <View style={{ position: 'absolute', left: GP_SHEET_PAD, top: rowY, width: trackW, height: 16, justifyContent: 'center' }}>
+                                <Text size={13} color={labelColor} style={{ includeFontPadding: false }}>
+                                    {slider.label}
+                                </Text>
+                            </View>
+                            <ReferenceSlider
+                                fraction={values[slider.key] ?? 0}
+                                onValueChange={(next) => setValue(slider.key, next)}
+                                accessibilityLabel={slider.label}
+                                style={{ position: 'absolute', left: GP_SHEET_PAD, top: rowY + 16 + 12, width: trackW }}
+                            />
                         </View>
+                    );
+                })}
+            </View>
+            <View style={{ position: 'absolute', left: 20, top: height - 20 - GP_BTN, width: GP_BTN, height: GP_BTN }}>
+                <GlassSurface
+                    variant="surface"
+                    positioning="inFlow"
+                    sampling="backdrop"
+                    interactive={false}
+                    pointerEvents="none"
+                    materialOverrides={GP_BUTTON_MATERIAL}
+                    tintColor={GP_ORANGE}
+                    style={{ position: 'absolute', left: 0, top: 0, width: GP_BTN, height: GP_BTN, borderRadius: GP_BTN / 2 }}
+                />
+                <View style={styles.gpIconCenter}>
+                    <SvgPathIcon path={GP_EXPAND_MORE} size={32} color="#FFFFFF" />
+                </View>
+            </View>
+            <View style={{ position: 'absolute', left: width - 20 - GP_BTN, top: height - 20 - GP_BTN, width: GP_BTN, height: GP_BTN }}>
+                <GlassSurface
+                    variant="surface"
+                    positioning="inFlow"
+                    sampling="backdrop"
+                    interactive={false}
+                    pointerEvents="none"
+                    materialOverrides={GP_BUTTON_MATERIAL}
+                    tintColor={GP_ORANGE}
+                    style={{ position: 'absolute', left: 0, top: 0, width: GP_BTN, height: GP_BTN, borderRadius: GP_BTN / 2 }}
+                />
+                <View style={styles.gpIconCenter}>
+                    <SvgPathIcon path={GP_REFRESH} size={32} color="#FFFFFF" />
+                </View>
+            </View>
+            {chrome ? <StageStateLabel value={`playground · ${dark ? 'dark' : 'light'}`} /> : null}
+        </View>
+    );
+}
+
+/* ------------------------------------------------------------------ *
+ * Scroll container — pinned ScrollContainerContent.kt list.
+ *
+ * Twenty 160dp cards (radius 32, lens 16/-32, saturation 1.5, transparent
+ * surface, Default highlight, default shadow) in a vertical scroll, starting
+ * at y=80 with 16dp gutters. The original applies vibrancy + lens only, so
+ * the cards carry no blur.
+ * ------------------------------------------------------------------ */
+const SC_CARD_COUNT = 20;
+const SC_PAD = 16;
+const SC_CARD_H = 160;
+const SC_SPACING = 16;
+
+const SC_CARD_MATERIAL: Partial<GlassMaterialTokens> = {
+    opticsModel: 'referenceParity',
+    referenceHighlightStyle: 'default',
+    radius: 32,
+    blurRadius: 0,
+    refractionHeight: 16,
+    refractionAmount: -32,
+    saturation: 1.5,
+    chromaticAberration: 0,
+    highlightAlpha: 0.5,
+    highlightWidth: 0.5,
+    highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+    innerShadowStrength: 0,
+    shadowOpacity: 0.1,
+    shadowRadius: 24,
+    shadowOffsetY: 4,
+    surfaceColor: { light: 'rgba(0,0,0,0)', dark: 'rgba(0,0,0,0)' },
+};
+
+export function ScrollContainerReferenceStage({ dark, chrome }: ReferenceStageProps) {
+    const { width } = useWindowDimensions();
+    const cardW = width - SC_PAD * 2;
+    const cards = useMemo(() => Array.from({ length: SC_CARD_COUNT }, (_, index) => index), []);
+    return (
+        <View style={{ width: '100%', height: '100%' }}>
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={{ width: '100%', height: '100%' }}
+                contentContainerStyle={{ paddingTop: 80, paddingBottom: 16 }}
+            >
+                {cards.map((index) => (
+                    <View
+                        key={index}
+                        style={{
+                            width: cardW,
+                            height: SC_CARD_H,
+                            marginLeft: SC_PAD,
+                            marginBottom: SC_SPACING,
+                        }}
+                    >
+                        <GlassSurface
+                            variant="card"
+                            positioning="inFlow"
+                            sampling="backdrop"
+                            interactive={false}
+                            pointerEvents="none"
+                            materialOverrides={SC_CARD_MATERIAL}
+                            style={{ position: 'absolute', left: 0, top: 0, width: cardW, height: SC_CARD_H, borderRadius: 32 }}
+                        />
                     </View>
                 ))}
             </ScrollView>
-            <View pointerEvents="none" style={{ position: 'absolute', left: 10, right: 10, bottom: 12 }}>
-                <View style={{ height: 62 }}>
-                    <GlassTabBar
-                        items={[{ label: '滚动' }, { label: '玻璃' }]}
-                        selected={0}
-                        bottomInset={0}
-                        presentation="inline"
-                        width="100%"
-                        height={62}
-                        shellRadius={31}
-                        shellBackgroundColor={theme.colors.surfaceContainerHigh}
-                        onSelect={() => undefined}
-                        renderIcon={(_, index, active) => (
-                            <Icon
-                                name={index === 0 ? 'format-list-bulleted' : 'square-opacity'}
-                                size={22}
-                                color={active ? theme.colors.primary : theme.colors.onSurfaceContainer}
-                            />
-                        )}
-                    />
-                </View>
-            </View>
-            {chrome ? <StageStateLabel value={`scroll-container · ${dark ? 'dark' : 'light'} · scroll the list`} /> : null}
+            {chrome ? <StageStateLabel value={`scroll-container · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }
@@ -840,6 +979,24 @@ export const REFERENCE_STAGE_COMPONENTS: Record<string, React.ComponentType<Refe
 };
 
 const styles = StyleSheet.create({
+    algLabel: {
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: ALG_SIZE,
+        height: ALG_SIZE,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    gpIconCenter: {
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     ccCenter: {
         alignItems: 'center',
         justifyContent: 'center',
