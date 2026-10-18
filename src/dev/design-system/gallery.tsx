@@ -41,6 +41,8 @@ export interface GalleryProps {
     reducedMotion: boolean;
     onReducedMotionChange: (reduced: boolean) => void;
     onOpenReference: (key: ReferenceKey) => void;
+    /** Open the dialog on mount (QA capture affordance: `?dialog=1`). */
+    initialDialogOpen?: boolean;
 }
 
 function Section({ title, summary, children }: { title: string; summary?: string; children: React.ReactNode }) {
@@ -77,6 +79,7 @@ export function DesignSystemGallery({
     reducedMotion,
     onReducedMotionChange,
     onOpenReference,
+    initialDialogOpen = false,
 }: GalleryProps) {
     const theme = useTheme();
     const insets = useSafeAreaInsets();
@@ -86,7 +89,7 @@ export function DesignSystemGallery({
     const [sliderValue, setSliderValue] = useState(40);
     const [searchValue, setSearchValue] = useState('');
     const [searchExpanded, setSearchExpanded] = useState(false);
-    const [dialogOpen, setDialogOpen] = useState(false);
+    const [dialogOpen, setDialogOpen] = useState(initialDialogOpen);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [snackVisible, setSnackVisible] = useState(false);
     const [navIndex, setNavIndex] = useState(0);

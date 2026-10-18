@@ -42,6 +42,7 @@ export default function DesignSystemPreviewRoute() {
         dark?: string | string[];
         background?: string | string[];
         chrome?: string | string[];
+        dialog?: string | string[];
         y?: string | string[];
         quality?: string | string[];
     }>();
@@ -51,6 +52,8 @@ export default function DesignSystemPreviewRoute() {
     const queryQuality = Array.isArray(params.quality) ? params.quality[0] : params.quality;
     const queryY = Number(Array.isArray(params.y) ? params.y[0] : params.y);
     const queryChrome = Array.isArray(params.chrome) ? params.chrome[0] : params.chrome;
+    const queryDialog = Array.isArray(params.dialog) ? params.dialog[0] : params.dialog;
+    const showDialog = queryDialog === '1';
     const [dark, setDark] = useState(queryDark === '1' ? true : queryDark === '0' ? false : appTheme.dark);
     const [background, setBackground] = useState<PreviewBackground>(() => parseBackground(params.background));
     const [quality, setQuality] = useState<GlassQuality>(
@@ -141,6 +144,7 @@ export default function DesignSystemPreviewRoute() {
                                     reducedMotion={reducedMotion}
                                     onReducedMotionChange={setReducedMotion}
                                     onOpenReference={openReference}
+                                    initialDialogOpen={showDialog}
                                 />
                             )}
                         </View>
