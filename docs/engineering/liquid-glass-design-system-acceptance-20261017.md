@@ -44,6 +44,32 @@ leaving the theme tint on shifted every surface by roughly `+10/255`.
 Not yet pinned (current MAE from the same harness): Text Glass `13.40`, Magnifier `25.37`.
 `lock-screen` has no stage route yet.
 
+## Interaction states (press, drag)
+
+Static parity alone cannot accept a control: a bar can be pixel-identical at rest and still be dead under the
+finger. Press and drag states are therefore measured the same way as rest states.
+
+Method: `capture-upstream-tab-states.mjs` drives the pinned page with Playwright (mouse down, mouse move,
+mouse up) and screenshots each phase against the fixture wallpaper; the device side injects
+`input swipe x y x y 1600` and diffs a mid-press `screencap` against the rest frame. The capture path is
+deterministic — two rest captures one second apart differ in **0** pixels — so any non-zero diff is real.
+
+| Control | Upstream press vs rest | Upstream drag | Our result after the fixes |
+|---|---|---|---|
+| Bottom Tabs | **0 changed pixels** | indicator translates, selection commits on release | 0 changed pixels on press, indicator follows the drag |
+
+The pinned bar has no pressed lens, no content dim and no selection pulse: only the indicator's translation
+animates. Our bar cross-faded to a "pressed lens" layer, dimmed the tab content and re-ran the press optics on
+every selection (50k changed pixels on a bare press). Those are now removed; the static MAE is unchanged
+(1.85 light / 2.03 dark).
+
+Dialog: the card is already a glass surface, so its children must be wrapped in `GlassOverlayContentScope`
+exactly like `BottomSheet`'s body. Without it a `Button` nests a second glass surface inside the card and that
+nested interactive layer is unreachable for touch: logcat showed the card receiving the tap while the button's
+`onPressIn` never fired, so the buttons had no press feedback and only the full-screen backdrop could dismiss
+the dialog. With the scope in place `onPressIn`/`onPress` fire and a 1.6s press paints a ~28k-pixel press
+indication inside the button bounds; the dialog parity is unchanged (4.72 light / 4.13 dark).
+
 ## Magnifier: what is still missing
 
 The pinned `build-magnifier.ts` renders a 128x96 capsule whose content is the backdrop **magnified 1.5x and
