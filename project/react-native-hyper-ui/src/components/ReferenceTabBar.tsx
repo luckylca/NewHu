@@ -1,6 +1,6 @@
 import { useTheme } from '../theme';
 import { Text } from '../primitives/Text';
-import React, { memo, useCallback, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet, View } from 'react-native';
@@ -11,7 +11,9 @@ import Animated, {
     useAnimatedStyle,
     useDerivedValue,
     useSharedValue,
+    withSequence,
     withSpring,
+    withTiming,
 } from 'react-native-reanimated';
 import { GlassSurface } from '@newhu/react-native-liquid-glass';
 
@@ -160,23 +162,39 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
             moved.value = 0;
         });
 
+    // Selecting a tab must show the indicator's refraction / highlight pop even
+    // when the tap is too short to register as a press. Pinned LiquidBottomTabs
+    // runs DampedDragAnimation's press cycle on every selection, so pulse it here
+    // and let the touch press only extend it.
+    const selectionPulse = useSharedValue(0);
+    useEffect(() => {
+        selectionPulse.value = withSequence(
+            withTiming(1, { duration: 110 }),
+            withSpring(0, { damping: 18, stiffness: 220, mass: 0.6 }),
+        );
+    }, [selected, selectionPulse]);
+
+    const activeProgress = useDerivedValue(() => (
+        Math.max(pressed.value === 1 || dragging.value === 1 ? 1 : 0, selectionPulse.value)
+    ), [dragging, pressed, selectionPulse]);
+
     const pressProgress = useDerivedValue<number>(() => (
-        withSpring(pressed.value === 1 || dragging.value === 1 ? 1 : 0, PRESS_SPRING)
-    ), [dragging, pressed]);
+        withSpring(activeProgress.value, PRESS_SPRING)
+    ), [activeProgress]);
 
     const indicatorStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: indicatorInset + fraction.value * tabW }],
     }));
 
     const idleStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
+        opacity: withSpring(activeProgress.value > 0.02 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
+    }), [activeProgress]);
     const lensStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 1 : 0, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
+        opacity: withSpring(activeProgress.value > 0.02 ? 1 : 0, { damping: 24, stiffness: 320, mass: 0.7 }),
+    }), [activeProgress]);
     const dimStyle = useAnimatedStyle(() => ({
-        opacity: withSpring(dragging.value === 1 || pressed.value === 1 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
-    }), [dragging, pressed]);
+        opacity: withSpring(activeProgress.value > 0.02 ? 0 : 1, { damping: 24, stiffness: 320, mass: 0.7 }),
+    }), [activeProgress]);
     const accentRowStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: -fraction.value * tabW }],
     }));
