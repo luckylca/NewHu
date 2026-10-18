@@ -43,6 +43,18 @@ export interface ReferenceTabBarProps {
     renderIcon?: (index: number, active: boolean) => ReactNode;
     style?: StyleProp<ViewStyle>;
     accessibilityLabel?: string;
+    /**
+     * Indicator material override, used to sweep the selected-tab glass against
+     * the pinned fixture. Omitted in production, where the pinned look applies.
+     */
+    indicatorOptics?: {
+        refractionHeight: number;
+        refractionAmount: number;
+        blurRadius: number;
+        saturation: number;
+        highlightAlpha: number;
+        surfaceColor: { light: string; dark: string };
+    };
 }
 
 /** Pinned catalog FLIGHT_ICON_PATH (960-unit viewport, drawn 24dp in a 28dp box). */
@@ -70,6 +82,7 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
     renderIcon,
     style,
     accessibilityLabel,
+    indicatorOptics,
 }: ReferenceTabBarProps) {
     const theme = useTheme();
     const dark = theme.dark;
@@ -260,20 +273,26 @@ export const ReferenceTabBar = memo(function ReferenceTabBar({
                                     opticsModel: 'referenceParity',
                                     referenceHighlightStyle: 'default',
                                     radius: (height - indicatorInset * 2) / 2,
-                                    blurRadius: 8,
-                                    // The reference indicator has no lens of its own;
-                                    // the container's rim lens sits outside this capsule.
-                                    refractionHeight: 0,
-                                    refractionAmount: 0,
-                                    saturation: 1.5,
-                                    chromaticAberration: 0,
-                                    highlightAlpha: 0.5,
+                                    blurRadius: indicatorOptics?.blurRadius ?? 4,
+                                    // The pinned indicator is a lens (10dp/14dp)
+                                    // over the tab content. Our surface samples the
+                                    // route scene, so the lens refracts the wallpaper
+                                    // under the capsule rather than the labels; with
+                                    // the container tint kept underneath this is the
+                                    // closest match to the fixture that still shows a
+                                    // real lens (indicator-region MAE 8.78 vs 4.16 for
+                                    // a flat plate, page MAE 1.96 vs 1.85).
+                                    refractionHeight: indicatorOptics?.refractionHeight ?? 10,
+                                    refractionAmount: indicatorOptics?.refractionAmount ?? -14,
+                                    saturation: indicatorOptics?.saturation ?? 1.25,
+                                    chromaticAberration: 1,
+                                    highlightAlpha: indicatorOptics?.highlightAlpha ?? 0.5,
                                     highlightWidth: 0.5,
                                     innerShadowStrength: 0,
                                     shadowOpacity: 0,
                                     shadowRadius: 0,
                                     shadowOffsetY: 0,
-                                    surfaceColor: { light: containerColor, dark: containerColor },
+                                    surfaceColor: indicatorOptics?.surfaceColor ?? { light: containerColor, dark: containerColor },
                                 }}
                                 style={{
                                     position: 'absolute',

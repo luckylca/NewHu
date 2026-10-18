@@ -11,6 +11,7 @@ import {
     Switch,
 } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
+import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@/src/ui/theme';
 import { GlassSurface } from '@newhu/react-native-liquid-glass';
 import Svg, { Path } from 'react-native-svg';
@@ -175,6 +176,24 @@ export function SliderReferenceStage({ dark, chrome }: ReferenceStageProps) {
 export function BottomTabsReferenceStage({ dark, chrome }: ReferenceStageProps) {
     const [three, setThree] = useState(0);
     const [four, setFour] = useState(0);
+    // Parity sweep hook: ?ih=10&ia=-14&bl=0&sa=1&hi=0.5&sc=clear
+    const sweep = useLocalSearchParams<Record<string, string>>();
+    const num = (key: string, fallback: number) => {
+        const raw = sweep[key];
+        const value = Number(Array.isArray(raw) ? raw[0] : raw);
+        return Number.isFinite(value) && raw != null ? value : fallback;
+    };
+    const hasSweep = ['ih', 'ia', 'bl', 'sa', 'hi', 'sc'].some((key) => sweep[key] != null);
+    const indicatorOptics = hasSweep ? {
+        refractionHeight: num('ih', 10),
+        refractionAmount: num('ia', -14),
+        blurRadius: num('bl', 0),
+        saturation: num('sa', 1),
+        highlightAlpha: num('hi', 0.5),
+        surfaceColor: (sweep.sc === 'clear' || sweep.sc == null)
+            ? { light: 'transparent', dark: 'transparent' }
+            : { light: 'rgba(255,255,255,0.6)', dark: 'rgba(255,255,255,0.12)' },
+    } : undefined;
     return (
         <View style={{ width: '100%', alignItems: 'center' }}>
             {/* Parity block: two 64dp capsules (3 tabs + 4 tabs) with 32dp
@@ -185,6 +204,7 @@ export function BottomTabsReferenceStage({ dark, chrome }: ReferenceStageProps) 
                     items={[{ label: 'Tab 1' }, { label: 'Tab 2' }, { label: 'Tab 3' }]}
                     selected={three}
                     onSelect={setThree}
+                    indicatorOptics={indicatorOptics}
                     accessibilityLabel="Liquid Glass 3-tab bar"
                 />
                 <ReferenceTabBar
