@@ -69,6 +69,11 @@ export default function DesignSystemPreviewRoute() {
     }, []);
 
     const Stage = reference === 'gallery' ? null : REFERENCE_STAGE_COMPONENTS[reference] ?? null;
+    // The pinned Dialog paints its dim scrim onto the wallpaper layer before the
+    // card samples it. Sampling a translucent overlay would lose energy to
+    // premultiplied-alpha decay, so the Dialog stage folds the scrim into its
+    // colorControls instead (see DialogReferenceStage).
+    const backdropNode = <ReferenceBackdrop background={background} dark={dark} />;
 
     return (
         <ThemeProvider value={previewTheme}>
@@ -82,9 +87,9 @@ export default function DesignSystemPreviewRoute() {
                         tokens={{ ...previewTheme.glass, quality }}
                         dark={dark}
                         reducedMotion={reducedMotion}
-                        backdrop={<ReferenceBackdrop background={background} dark={dark} />}
-                        themeBackdrop={<ReferenceBackdrop background={background} dark={dark} />}
-                        themeBackdropRevision={`design-system-preview-v2-${background}-${dark ? 'dark' : 'light'}`}
+                        backdrop={backdropNode}
+                        themeBackdrop={backdropNode}
+                        themeBackdropRevision={`design-system-preview-v3-${background}-${dark ? 'dark' : 'light'}-${reference}`}
                         inlineBackdropByDefault
                         defaultSamplingSource="themeBackdrop"
                         style={{ flex: 1, backgroundColor: 'transparent' }}

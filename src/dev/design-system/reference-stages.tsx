@@ -1,10 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import {
     Button,
-    Dialog,
     GlassButton,
     Icon,
     ReferenceSlider,
@@ -191,37 +190,107 @@ export function BottomTabsReferenceStage({ dark, chrome }: ReferenceStageProps) 
 }
 
 
+/* ------------------------------------------------------------------ *
+ * Dialog — pinned catalog DialogContent.kt composition:
+ * full-screen dim scrim + a 276dp card (radius 48, lens 24/-48, blur 16,
+ * saturation 1.5, brightness 0.2, Plain highlight) with title, body and two
+ * 48dp capsule buttons.
+ * ------------------------------------------------------------------ */
+const LOREM_IPSUM =
+    'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
+
+export const DIALOG_CARD_HEIGHT = 276;
+export const DIALOG_CARD_PADDING = 40;
+
 export function DialogReferenceStage({ dark, chrome }: ReferenceStageProps) {
-    const theme = useTheme();
-    const [open, setOpen] = useState(false);
+    const { height: windowHeight } = useWindowDimensions();
+    const contentColor = dark ? '#FFFFFF' : '#000000';
+    const bodyColor = dark ? 'rgba(255,255,255,0.78)' : 'rgba(0,0,0,0.68)';
+    const scrim = dark ? 'rgba(18,18,18,0.56)' : 'rgba(41,41,58,0.23)';
+    const containerColor = dark ? 'rgba(18,18,18,0.4)' : 'rgba(250,250,250,0.6)';
+    const accent = dark ? '#0091FF' : '#0088FF';
+    const cancelFill = dark ? 'rgba(18,18,18,0.2)' : 'rgba(250,250,250,0.2)';
+    // The reference bakes its dim scrim into the wallpaper the card samples
+    // (wallpaper*a + scrim*(1-a)). A translucent overlay would lose energy to
+    // premultiplied-alpha decay, so the same linear map is folded into the
+    // card's colorControls: contrast = a, brightness = d + referenceBrightness
+    // - 0.5 + 0.5*a (see ReferenceParityGlassShader.applyColorControls).
+    const scrimAlpha = dark ? 0.56 : 0.23;
+    const scrimRgb = dark ? 18 : 41;
+    const scrimScale = 1 - scrimAlpha;
+    const scrimOffset = (scrimAlpha * scrimRgb) / 255;
+    const cardBrightness = (dark ? 0 : 0.2) + scrimOffset - 0.5 + 0.5 * scrimScale;
     return (
-        <View style={{ alignItems: 'center', gap: 18 }}>
-            <StageCard tone={dark ? 'dark' : 'light'} style={{ width: 300 }}>
-                <Text type="title4" weight="medium" color={dark ? '#FFFFFF' : '#101820'}>Dialog backdrop scene</Text>
-                <Text type="body2" color={dark ? 'rgba(255,255,255,0.65)' : 'rgba(16,24,32,0.6)'} style={{ marginTop: 6 }}>
-                    卡片用于验证弹层关闭后的底页是否保留、背景折射与轮廓是否正确。
-                </Text>
-            </StageCard>
-            <GlassButton appearance="surface" samplingSource="themeBackdrop" size="large" onPress={() => setOpen(true)}>
-                Open Liquid Dialog
-            </GlassButton>
-            {chrome ? <StageStateLabel value={`dialog · ${open ? 'open' : 'closed'}`} /> : null}
-            <Dialog
-                visible={open}
-                onClose={() => setOpen(false)}
-                title="检查更新"
-                summary="summary 说明文字"
-            >
-                <View style={{ gap: 12, alignItems: 'stretch' }}>
-                    <Text type="body2" color={theme.colors.onSurfaceSecondary}>
-                        对话框内容区。背景、轮廓、内外阴影和关闭动画都来自真实的 Dialog 组件。
-                    </Text>
-                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                        <Button onPress={() => setOpen(false)}>取消</Button>
-                        <Button type="primary" onPress={() => setOpen(false)}>确定</Button>
+        <View style={{ width: '100%', height: windowHeight }}>
+            {/* Reference scrim: dimColor = #29293A@0.23 (light) / #121212@0.56 (dark). */}
+            <View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, { backgroundColor: scrim }]}
+            />
+            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: DIALOG_CARD_PADDING }}>
+                <View style={{ height: DIALOG_CARD_HEIGHT }}>
+                    <GlassSurface
+                        variant="dialog"
+                        positioning="inFlow"
+                        sampling="backdrop"
+                        interactive={false}
+                        pointerEvents="none"
+                        materialOverrides={{
+                            opticsModel: 'referenceParity',
+                            referenceHighlightStyle: 'plain',
+                            referenceDepthEffect: true,
+                            radius: 48,
+                            blurRadius: dark ? 8 : 16,
+                            refractionHeight: 24,
+                            refractionAmount: -48,
+                            saturation: 1.5,
+                            contrast: scrimScale,
+                            brightness: cardBrightness,
+                            chromaticAberration: 0,
+                            highlightAlpha: 0.38,
+                            highlightWidth: 0.5,
+                            highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+                            innerShadowStrength: 0,
+                            shadowOpacity: 0.1,
+                            shadowRadius: 24,
+                            shadowOffsetY: 4,
+                            surfaceColor: { light: containerColor, dark: containerColor },
+                        }}
+                        style={{
+                            position: 'absolute',
+                            left: 0,
+                            top: 0,
+                            right: 0,
+                            height: DIALOG_CARD_HEIGHT,
+                            borderRadius: 48,
+                        }}
+                    />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 28, right: 28, top: 23, height: 36, justifyContent: 'center' }}>
+                        <Text size={24} weight="medium" color={contentColor} style={{ includeFontPadding: false, fontFamily: 'Roboto', letterSpacing: -0.55 }}>
+                            Dialog Title
+                        </Text>
+                    </View>
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, top: 79, height: 100 }}>
+                        <Text
+                            size={15}
+                            color={bodyColor}
+                            numberOfLines={5}
+                            style={{ lineHeight: 20.25, includeFontPadding: false, fontFamily: 'Roboto' }}
+                        >
+                            {LOREM_IPSUM}
+                        </Text>
+                    </View>
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: 24, height: 48, flexDirection: 'row', gap: 16 }}>
+                        <View style={{ flex: 1, borderRadius: 24, backgroundColor: cancelFill, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text size={16} color={contentColor} style={{ includeFontPadding: false }}>Cancel</Text>
+                        </View>
+                        <View style={{ flex: 1, borderRadius: 24, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text size={16} color="#FFFFFF" style={{ includeFontPadding: false }}>Okay</Text>
+                        </View>
                     </View>
                 </View>
-            </Dialog>
+            </View>
+            {chrome ? <StageStateLabel value={`dialog · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }
