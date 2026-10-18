@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ThemeProvider, liquidGlassDarkTheme, liquidGlassLightTheme, useTheme } from '@/src/ui/theme';
@@ -73,18 +73,31 @@ export default function DesignSystemPreviewRoute() {
     // card samples it. Sampling a translucent overlay would lose energy to
     // premultiplied-alpha decay, so the Dialog stage folds the scrim into its
     // colorControls instead (see DialogReferenceStage).
-    const backdropNode = <ReferenceBackdrop background={background} dark={dark} />;
+    // Control Center blurs the wallpaper layer itself (4dp) before the tiles
+    // sample it, so the captured backdrop carries the same blur.
+    const backdropBlur = reference === 'control-center' ? 4 : undefined;
+    const backdropNode = <ReferenceBackdrop background={background} dark={dark} blurRadius={backdropBlur} />;
+
+    // The pinned reference applies no app-level tint to its glass (only the
+    // material's own surfaceColor), while the NewHu themes paint a light/dark
+    // veil over every surface. A/B on the Control Center grid measured that
+    // veil as a uniform +10/255 (light) on the sampled backdrop, so reference
+    // routes render with a transparent tint.
+    const referenceTokens = useMemo(
+        () => ({ ...previewTheme.glass, quality, tint: { light: 'transparent', dark: 'transparent' } }),
+        [previewTheme.glass, quality],
+    );
 
     return (
         <ThemeProvider value={previewTheme}>
             <GlassAppearanceProvider
-                tokens={{ ...previewTheme.glass, quality }}
+                tokens={referenceTokens}
                 dark={dark}
                 reducedMotion={reducedMotion}
             >
                 <MotionProvider reduced={reducedMotion}>
                     <GlassMaterialProvider
-                        tokens={{ ...previewTheme.glass, quality }}
+                        tokens={referenceTokens}
                         dark={dark}
                         reducedMotion={reducedMotion}
                         backdrop={backdropNode}
@@ -100,6 +113,7 @@ export default function DesignSystemPreviewRoute() {
                                     background={background}
                                     dark={dark}
                                     offsetY={offsetY}
+                                    backgroundBlur={backdropBlur}
                                     toolbar={showChrome ? (
                                         <StageToolbar
                                             title={`${reference} · ${BACKGROUND_LABELS[background]}`}

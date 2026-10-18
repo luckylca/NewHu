@@ -88,7 +88,7 @@ export const BACKGROUND_LABELS: Record<PreviewBackground, string> = {
  * route. The fixture is the same immutable raster used by the native optical
  * matrix; split and solid scenes make refraction/luminance behaviour obvious.
  */
-export function ReferenceBackdrop({ background, dark }: { background: PreviewBackground; dark: boolean }) {
+export function ReferenceBackdrop({ background, dark, blurRadius }: { background: PreviewBackground; dark: boolean; blurRadius?: number }) {
     const { width } = useWindowDimensions();
     if (background === 'split') {
         const bands = ['#F4F6FA', '#0B0F14', '#E23A3A', '#1E5BFF', '#23A35A', '#F2C230'];
@@ -125,6 +125,7 @@ export function ReferenceBackdrop({ background, dark }: { background: PreviewBac
             <ImageBackground
                 source={require('../../../assets/images/liquid-glass-reference-fixture.png')}
                 resizeMode="cover"
+                blurRadius={blurRadius}
                 imageStyle={{ width: '100%', height: '100%' }}
                 style={{ width: '100%', height: '100%' }}
             />
@@ -226,17 +227,20 @@ export function StageViewport({
     background,
     dark,
     offsetY,
+    backgroundBlur,
     children,
 }: {
     toolbar?: ReactNode;
     background: PreviewBackground;
     dark: boolean;
     offsetY: number;
+    /** Reference routes that blur the wallpaper itself (Control Center: 4dp). */
+    backgroundBlur?: number;
     children: ReactNode;
 }) {
     return (
         <View style={{ flex: 1 }}>
-            <ReferenceBackdrop background={background} dark={dark} />
+            <ReferenceBackdrop background={background} dark={dark} blurRadius={backgroundBlur} />
             <View pointerEvents="box-none" style={styles.stage}>
                 <View style={{ transform: [{ translateY: offsetY }], width: '100%', alignItems: 'center' }}>
                     {children}

@@ -14,7 +14,7 @@ export { Checkbox } from './Checkbox';
 export type { AppCheckboxProps } from './Checkbox';
 export { Slider } from './Slider';
 export type { AppSliderProps } from './Slider';
-export { ReferenceTabBar } from './ReferenceTabBar';
+export { FlightIcon, ReferenceTabBar } from './ReferenceTabBar';
 export type { ReferenceTabBarProps, ReferenceTabBarItem } from './ReferenceTabBar';
 export { ReferenceSlider } from './ReferenceSlider';
 export type { ReferenceSliderProps } from './ReferenceSlider';

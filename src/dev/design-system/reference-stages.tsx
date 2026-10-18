@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import {
     Button,
+    FlightIcon,
     GlassButton,
     Icon,
     ReferenceSlider,
@@ -296,100 +297,144 @@ export function DialogReferenceStage({ dark, chrome }: ReferenceStageProps) {
 }
 
 /* ------------------------------------------------------------------ *
- * Control Center — grouped native glass tiles.
+ * Control Center — pinned ControlCenterContent.kt grid.
+ *
+ * 68dp tiles with 16dp gutters, 2-span = 152dp, content 320dp wide and 504dp
+ * tall (centred), lens 24/-48, saturation 1.5, black@0.05 surface, Default
+ * highlight with falloff 2, no outer shadow. The whole wallpaper layer is
+ * blurred by 4dp and dimmed by black@0.4, so the captured backdrop is blurred
+ * and the dim is folded into each tile's colorControls.
  * ------------------------------------------------------------------ */
-const CONTROL_TILES = [
-    { id: 'wifi', label: '无线局域网', icon: 'wifi', accent: '#1E6BFF' },
-    { id: 'bluetooth', label: '蓝牙', icon: 'bluetooth', accent: '#1E6BFF' },
-    { id: 'airdrop', label: '隔空投送', icon: 'access-point', accent: '#1E6BFF' },
-    { id: 'focus', label: '专注模式', icon: 'moon-waning-crescent', accent: '#7A4DD8' },
-] as const;
+const CC_SPACING = 16;
+const CC_ITEM = 68;
+const CC_TWO_SPAN = CC_ITEM * 2 + CC_SPACING;
+const CC_CONTENT_W = CC_TWO_SPAN * 2 + CC_SPACING;
+// Three rows of two-span tiles plus the trailing gutter the reference uses
+// when centring the content (cursorY ends at 3 * twoSpan + 3 * spacing).
+const CC_CONTENT_H = CC_TWO_SPAN * 3 + CC_SPACING * 3;
+const CC_DIM_ALPHA = 0.4;
+const CC_DIM_SCALE = 1 - CC_DIM_ALPHA;
+const CC_DIM_BRIGHTNESS = -(0.5 - CC_DIM_SCALE * 0.5);
+
+interface CcTile {
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    icon?: number;
+    circles?: { x: number; y: number; accent: boolean; icon: number }[];
+}
+
+function buildControlCenterTiles(leftPad: number): CcTile[] {
+    const rightCol = leftPad + CC_TWO_SPAN + CC_SPACING;
+    const row1 = 0;
+    const row2 = CC_TWO_SPAN + CC_SPACING;
+    const row3 = row2 + CC_TWO_SPAN + CC_SPACING;
+    const inner = 56;
+    return [
+        {
+            id: 'cc-a', x: leftPad, y: row1, w: CC_TWO_SPAN, h: CC_TWO_SPAN,
+            circles: [
+                { x: leftPad + CC_SPACING, y: row1 + CC_SPACING, accent: false, icon: 19 },
+                { x: leftPad + CC_TWO_SPAN - CC_SPACING - inner, y: row1 + CC_SPACING, accent: true, icon: 19 },
+                { x: leftPad + CC_SPACING, y: row1 + CC_TWO_SPAN - CC_SPACING - inner, accent: true, icon: 19 },
+            ],
+        },
+        { id: 'cc-b', x: rightCol, y: row1, w: CC_TWO_SPAN, h: CC_TWO_SPAN },
+        { id: 'cc-c', x: leftPad, y: row2, w: CC_ITEM, h: CC_ITEM, icon: 24 },
+        { id: 'cc-d', x: leftPad + CC_ITEM + CC_SPACING, y: row2, w: CC_ITEM, h: CC_ITEM, icon: 24 },
+        { id: 'cc-e', x: leftPad, y: row2 + CC_ITEM + CC_SPACING, w: CC_TWO_SPAN, h: CC_ITEM },
+        { id: 'cc-f', x: rightCol, y: row2, w: CC_ITEM, h: CC_TWO_SPAN },
+        { id: 'cc-g', x: rightCol + CC_ITEM + CC_SPACING, y: row2, w: CC_ITEM, h: CC_TWO_SPAN },
+        { id: 'cc-h', x: leftPad, y: row3, w: CC_TWO_SPAN, h: CC_TWO_SPAN },
+        { id: 'cc-i', x: rightCol, y: row3, w: CC_ITEM, h: CC_ITEM, icon: 24 },
+        { id: 'cc-j', x: rightCol + CC_ITEM + CC_SPACING, y: row3, w: CC_ITEM, h: CC_ITEM, icon: 24 },
+        { id: 'cc-k', x: rightCol, y: row3 + CC_ITEM + CC_SPACING, w: CC_ITEM, h: CC_ITEM, icon: 24 },
+    ];
+}
+
+const CC_TILE_MATERIAL: Partial<GlassMaterialTokens> = {
+    opticsModel: 'referenceParity',
+    referenceHighlightStyle: 'default',
+    referenceDepthEffect: true,
+    radius: CC_ITEM / 2,
+    blurRadius: 0,
+    refractionHeight: 24,
+    refractionAmount: -48,
+    saturation: 1.5,
+    chromaticAberration: 0,
+    highlightAlpha: 0.5,
+    highlightWidth: 0.5,
+    highlightFalloff: 2,
+    highlightAngle: 45,
+    highlightColor: { light: '#FFFFFF', dark: '#FFFFFF' },
+    innerShadowStrength: 0,
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowOffsetY: 0,
+    // The reference dims the whole wallpaper layer by black@0.4 before the
+    // tiles sample it; sampling a translucent scrim would lose energy to
+    // premultiplied-alpha decay, so the dim is folded into colorControls.
+    contrast: CC_DIM_SCALE,
+    brightness: CC_DIM_BRIGHTNESS,
+    surfaceColor: { light: 'rgba(0,0,0,0.05)', dark: 'rgba(0,0,0,0.05)' },
+};
 
 export function ControlCenterReferenceStage({ dark, chrome }: ReferenceStageProps) {
-    const [enabled, setEnabled] = useState<Record<string, boolean>>({ wifi: true, bluetooth: true, airdrop: false, focus: false });
-    const tileMaterial = useMemo<Partial<GlassMaterialTokens>>(() => ({
-        opticsModel: 'referenceParity',
-        referenceHighlightStyle: 'ambient',
-        radius: 22,
-        blurRadius: 12,
-        refractionHeight: 8,
-        refractionAmount: -16,
-        saturation: 1.2,
-        chromaticAberration: 1,
-        highlightAlpha: 0.6,
-        highlightWidth: 0.5,
-        tintAlpha: 0,
-        surfaceColor: { light: 'rgba(255,255,255,0.18)', dark: 'rgba(255,255,255,0.10)' },
-        innerShadowStrength: 0.12,
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
-        shadowOffsetY: 3,
-    }), []);
+    const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+    const leftPad = Math.max(CC_SPACING, (windowWidth - CC_CONTENT_W) / 2);
+    const gridTop = (windowHeight - CC_CONTENT_H) / 2;
+    const tiles = useMemo(() => buildControlCenterTiles(leftPad), [leftPad]);
+    const accent = dark ? '#0091FF' : '#0088FF';
     return (
-        <View style={{ width: '94%', maxWidth: 360, alignItems: 'center', gap: 14 }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-                {CONTROL_TILES.map((tile) => {
-                    const active = enabled[tile.id] === true;
-                    return (
-                        <Pressable
-                            key={tile.id}
-                            accessibilityRole="switch"
-                            accessibilityState={{ checked: active }}
-                            onPress={() => setEnabled((current) => ({ ...current, [tile.id]: !active }))}
-                            style={{ width: 158 }}
-                        >
-                            <GlassSurface
-                                variant="control"
-                                positioning="inFlow"
-                                sampling="backdrop"
-                                samplingSource="themeBackdrop"
-                                materialOverrides={tileMaterial}
-                                style={{ height: 92, borderRadius: 22 }}
+        <View style={{ width: '100%', height: windowHeight }}>
+            {/* Faithful to ControlCenterContent.kt: the wallpaper layer is
+                blurred by 4dp and dimmed by black@0.4 * safeProgress. */}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${CC_DIM_ALPHA})` }]} />
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: gridTop, width: '100%', height: CC_CONTENT_H }}>
+                {tiles.map((tile) => (
+                    <View key={tile.id} style={{ position: 'absolute', left: tile.x, top: tile.y, width: tile.w, height: tile.h }}>
+                        <GlassSurface
+                            variant="control"
+                            positioning="inFlow"
+                            sampling="backdrop"
+                            interactive={false}
+                            pointerEvents="none"
+                            materialOverrides={{ ...CC_TILE_MATERIAL, radius: Math.min(tile.w, tile.h) / 2 }}
+                            style={{ position: 'absolute', left: 0, top: 0, width: tile.w, height: tile.h, borderRadius: Math.min(tile.w, tile.h) / 2 }}
+                        />
+                        {tile.icon ? (
+                            <View style={[styles.ccCenter, { width: tile.w, height: tile.h }]}>
+                                <FlightIcon size={tile.icon} color="#FFFFFF" />
+                            </View>
+                        ) : null}
+                        {tile.circles?.map((circle, index) => (
+                            <View
+                                key={`${tile.id}-circle-${index}`}
+                                style={{
+                                    position: 'absolute',
+                                    left: circle.x - tile.x,
+                                    top: circle.y - tile.y,
+                                    width: 56,
+                                    height: 56,
+                                    borderRadius: 28,
+                                    backgroundColor: circle.accent ? accent : 'rgba(255,255,255,0.2)',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
                             >
-                                <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
-                                    <View
-                                        style={{
-                                            width: 32,
-                                            height: 32,
-                                            borderRadius: 16,
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            backgroundColor: active ? tile.accent : dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)',
-                                        }}
-                                    >
-                                        <Icon name={tile.icon} size={19} color="#FFFFFF" />
-                                    </View>
-                                    <Text type="footnote1" weight="medium" color={dark ? '#FFFFFF' : '#101820'}>{tile.label}</Text>
-                                </View>
-                            </GlassSurface>
-                        </Pressable>
-                    );
-                })}
-            </View>
-            <GlassSurface
-                variant="surface"
-                positioning="inFlow"
-                sampling="backdrop"
-                samplingSource="themeBackdrop"
-                materialOverrides={tileMaterial}
-                style={{ width: '100%', height: 96, borderRadius: 24 }}
-            >
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-                    <Icon name="play-circle" size={40} color={dark ? '#FFFFFF' : '#101820'} />
-                    <View style={{ flex: 1 }}>
-                        <Text type="body1" weight="medium" color={dark ? '#FFFFFF' : '#101820'}>Now Playing</Text>
-                        <Text type="footnote2" color={dark ? 'rgba(255,255,255,0.65)' : 'rgba(16,24,32,0.6)'}>Liquid Glass Control Center</Text>
+                                <FlightIcon size={circle.icon} color="#FFFFFF" />
+                            </View>
+                        ))}
                     </View>
-                </View>
-            </GlassSurface>
-            {chrome ? <StageStateLabel value={`control-center · ${CONTROL_TILES.filter((tile) => enabled[tile.id]).length} active`} /> : null}
+                ))}
+            </View>
+            {chrome ? <StageStateLabel value={`control-center · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }
 
-/* ------------------------------------------------------------------ *
- * Magnifier — draggable refraction lens over live text.
- * ------------------------------------------------------------------ */
 export function MagnifierReferenceStage({ dark, chrome }: ReferenceStageProps) {
     const x = useSharedValue(0);
     const y = useSharedValue(0);
@@ -793,3 +838,10 @@ export const REFERENCE_STAGE_COMPONENTS: Record<string, React.ComponentType<Refe
     playground: PlaygroundReferenceStage,
     'scroll-container': ScrollContainerReferenceStage,
 };
+
+const styles = StyleSheet.create({
+    ccCenter: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+});

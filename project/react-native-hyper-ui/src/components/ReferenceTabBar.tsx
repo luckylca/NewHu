@@ -50,7 +50,7 @@ export interface ReferenceTabBarProps {
 export const REFERENCE_FLIGHT_ICON_PATH =
     'M400 552 L147 653 q-24 10 -45.5 -4.5 T80 608 v-22 q0 -12 5.5 -23 t15.5 -18 l299 -209 v-176 q0 -33 23.5 -56.5 T480 80 q33 0 56.5 23.5 T560 160 v176 l299 209 q10 7 15.5 18 t5.5 23 v22 q0 26 -21.5 40.5 T813 653 L560 552 v144 l103 72 q8 6 12.5 14.5 T680 801 v24 q0 20 -16.5 32.5 T627 864 l-147 -44 l-147 44 q-20 6 -36.5 -6.5 T280 825 v-24 q0 -10 4.5 -18.5 T297 768 l103 -72 v-144 Z';
 
-function FlightIcon({ size = 24, color }: { size?: number; color: string }) {
+export function FlightIcon({ size = 24, color }: { size?: number; color: string }) {
     return (
         <Svg width={size} height={size} viewBox="0 0 960 960">
             <Path d={REFERENCE_FLIGHT_ICON_PATH} fill={color} />
