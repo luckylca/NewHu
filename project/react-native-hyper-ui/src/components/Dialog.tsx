@@ -1,7 +1,7 @@
 import { Text } from '../primitives';
 import { GlassOverlay, GlassSurface } from '@newhu/react-native-liquid-glass';
 import { GlassOverlayContentScope } from './SurfaceEnvironmentContext';
-import { dialogContentExit, dialogDimEnter, dialogDimExit, dialogLargeEnter, dialogMobileEnter } from '../motion';
+import { dialogContentExit, dialogDimEnter, dialogDimExit, dialogLargeEnter } from '../motion';
 import { useReducedMotionPreference } from '../motion/MotionProvider';
 import { useTheme } from '../theme';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -55,33 +55,26 @@ export const Dialog = React.memo(function Dialog({ visible = false, onClose, tit
     const dimOpacity = useSharedValue(0);
     const largeScale = useSharedValue(0.8);
     const largeOpacity = useSharedValue(0);
-    const mobileY = useSharedValue(windowH);
 
     useEffect(() => {
         if (visible) {
             setRendered(true);
             // Enter.
             dimOpacity.value = withTiming(1, reducedMotion ? { duration: 120 } : dialogDimEnter);
-            if (isLarge) {
-                largeOpacity.value = withTiming(1, reducedMotion ? { duration: 120 } : dialogDimEnter);
-                largeScale.value = reducedMotion ? 1 : withSpring(1, dialogLargeEnter);
-            } else {
-                mobileY.value = reducedMotion ? 0 : withSpring(0, dialogMobileEnter);
-            }
+            // Pinned Dialog page centres the card on every screen size and scales
+            // it in; the bottom sheet form read as a different component.
+            largeOpacity.value = withTiming(1, reducedMotion ? { duration: 120 } : dialogDimEnter);
+            largeScale.value = reducedMotion ? 1 : withSpring(1, dialogLargeEnter);
         } else if (rendered) {
             // Exit: content tween 260ms Decelerate(1.5), dim 250ms.
             const finish = (finished: boolean | undefined) => {
                 if (finished) runOnJS(setRendered)(false);
             };
             dimOpacity.value = withTiming(0, reducedMotion ? { duration: 100 } : dialogDimExit, finish);
-            if (isLarge) {
-                largeOpacity.value = withTiming(0, reducedMotion ? { duration: 100 } : dialogContentExit);
-                largeScale.value = reducedMotion ? 1 : withTiming(0.8, dialogContentExit);
-            } else {
-                mobileY.value = reducedMotion ? 0 : withTiming(windowH, dialogContentExit);
-            }
+            largeOpacity.value = withTiming(0, reducedMotion ? { duration: 100 } : dialogContentExit);
+            largeScale.value = reducedMotion ? 1 : withTiming(0.8, dialogContentExit);
         }
-    }, [visible, rendered, isLarge, windowH, reducedMotion, dimOpacity, largeOpacity, largeScale, mobileY]);
+    }, [visible, rendered, reducedMotion, dimOpacity, largeOpacity, largeScale]);
 
     const dimStyle = useAnimatedStyle(() => ({
         opacity: dimOpacity.value,
@@ -91,10 +84,6 @@ export const Dialog = React.memo(function Dialog({ visible = false, onClose, tit
     const largeStyle = useAnimatedStyle(() => ({
         opacity: largeOpacity.value,
         transform: [{ scale: largeScale.value }],
-    }));
-
-    const mobileStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: mobileY.value }],
     }));
 
     const handleClose = useCallback(() => {
@@ -116,19 +105,19 @@ export const Dialog = React.memo(function Dialog({ visible = false, onClose, tit
 
     const content = (
                 <Animated.View
-                    style={[{ flex: 1, padding: c.outsideMargin, justifyContent: isLarge ? 'center' : 'flex-end' }, dimStyle]}
+                    style={[{ flex: 1, padding: c.outsideMargin, justifyContent: 'center' }, dimStyle]}
                 >
                     <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdrop} />
-                    <Animated.View style={isLarge ? largeStyle : mobileStyle}>
+                    <Animated.View style={largeStyle}>
                         <GlassSurface
                             variant="dialog"
                             positioning="floating"
                             sampling="backdrop"
                             inlineBackdrop
                             intrinsicInlineBackdrop
-                            placement={isLarge ? 'center' : 'bottom'}
+                            placement="center"
                             bottomInset={c.outsideMargin}
-                            animatedStyle={isLarge ? largeStyle : mobileStyle}
+                            animatedStyle={largeStyle}
                             zIndex={101}
                             style={{
                                 alignSelf: 'center',
