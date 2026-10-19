@@ -76,3 +76,37 @@ Home and Settings presentation issue still needs a traced fix and Release
 retest. Do not call this implementation pixel-perfect or complete until those
 measurements pass. The later `e828` interaction Release and its verified scope
 are recorded in the performance results document.
+
+## 2026-10-19 — Button press sampling coordinates
+
+**Finding:** the external Reanimated button path could receive press progress
+before its local pointer coordinates. `beginExternalButtonPress()` treated the
+initial coordinate update as a drag. On the 1224×2912 Android 16 device this
+was reproduced in the fixed-progress diagnostic fixture as an anisotropic
+transform (`1.125×1.083×`) and about 20px horizontal translation for a
+stationary button. That transform would make the sampled scene appear to zoom
+and shift along with the glass.
+
+**Fix:** the controller now holds the press at zero drag until the next frame,
+captures the latest X/Y pair as the press baseline, and only then applies later
+pointer movement. If the press ends before that frame, the baseline is captured
+synchronously. Reset and detach cancel the pending frame. The shader's pinned
+scene-coordinate sampling equation is unchanged.
+
+**Verification:** on device `a4976c80` (2405CPX3DC, Android 16), the fixed
+progress fixture changed from the diagnostic `1.125×1.083×`, `translationX ≈
+20.44px` to uniform `1.083×1.083×` with zero translation at the settled press.
+Screenshots from the fixed fixture and an ADB-held press on the actual design
+system `GlassButton` show the lens growing around its center while the route
+wallpaper and colored lines remain visible through the sampled glass. This is
+synthetic input and visual inspection; fixed-timestamp upstream motion scoring
+and a physical-finger check remain outstanding, so mark interaction parity
+**PARTIAL**, not PASS.
+
+The minified ARM64 Release was rebuilt and installed; the local APK and device
+`base.apk` SHA-256 both equal
+`18621940ba5a00162bea189e7276fcaebd3f9144a3cca799a0201aac6eb29372`.
+`npm run check` passed (165 tests, zero lint errors; 13 existing warnings), the
+Liquid Glass TypeScript build passed, and `git diff --check` passed. Raw captures
+and diagnostic logs are ignored under
+`.perf-runs/handover-20261019/button-press-audit/`.
