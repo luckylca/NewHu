@@ -205,7 +205,7 @@ export default function ProductV1Screen() {
     setSettings(next);
   };
 
-  const runSourceComparison = async () => {
+  const runSourceComparison = React.useCallback(async () => {
     if (sourceComparisonRunning) return;
     const cookie = useUserStore.getState().cookies;
     if (!cookie) {
@@ -223,7 +223,7 @@ export default function ProductV1Screen() {
     } finally {
       setSourceComparisonRunning(false);
     }
-  };
+  }, [sourceComparisonRunning]);
 
   React.useEffect(() => {
     const token = String(routeParams.compareSources ?? '');

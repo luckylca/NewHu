@@ -92,7 +92,7 @@ class ZhihuClient {
                         console.log('需要人机验证，请访问:', data.error.redirect);
                     }
                 }
-            } catch (e) {
+            } catch {
                 console.error('403 错误:', content);
             }
             this.canLoad = false;
@@ -239,7 +239,7 @@ class ZhihuClient {
 
             try {
                 return JSON.parse(content);
-            } catch (e) {
+            } catch {
                 return { success: true, raw: content };
             }
 
@@ -445,7 +445,7 @@ class ZhihuClient {
 
             try {
                 return JSON.parse(content);
-            } catch (e) {
+            } catch {
                 // 如果无法解析 JSON，就返回原文
                 return { success: true, raw: content };
             }

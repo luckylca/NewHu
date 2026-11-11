@@ -104,12 +104,18 @@ export const RenderItem = memo(({ item, type, needToGet, hideTitle, showAiDetect
     const metaColor = theme.colors.onSurfaceVariantSummary;
     const cardBgColor = theme.colors.surfaceContainer;
 
+    // Read the item at press time instead of capturing the render-time one: these
+    // rows are memoized on id/favorited and deliberately keep their press handler
+    // identity across feed refreshes.
+    const itemRef = useRef(item);
+    itemRef.current = item;
     const openItem = useCallback(() => {
+        const latest = itemRef.current;
         if (useConsentStore.getState().aiInterestAnalysisEnabled) {
-            void recordUserEvent({ contentId: item.id, contentType: type, eventType: 'content_open' });
+            void recordUserEvent({ contentId: latest.id, contentType: type, eventType: 'content_open' });
         }
-        openFeedContent(item, type, needToGet);
-    }, [item.favorited, item.id, type, needToGet]);
+        openFeedContent(latest, type, needToGet);
+    }, [type, needToGet]);
     const openActionMenu = useCallback((event: GestureResponderEvent) => {
         onOpenMenu?.(item, type, event);
     }, [item, onOpenMenu, type]);
@@ -229,12 +235,18 @@ const WaterfallItem = memo(({ item, type, needToGet, measurementKey, showDomainL
     const theme = useTheme();
     const title = type === 'answer' && item.questionTitle ? item.questionTitle : item.title;
     const metaColor = theme.colors.onSurfaceVariantSummary;
+    // Read the item at press time instead of capturing the render-time one: these
+    // rows are memoized on id/favorited and deliberately keep their press handler
+    // identity across feed refreshes.
+    const itemRef = useRef(item);
+    itemRef.current = item;
     const openItem = useCallback(() => {
+        const latest = itemRef.current;
         if (useConsentStore.getState().aiInterestAnalysisEnabled) {
-            void recordUserEvent({ contentId: item.id, contentType: type, eventType: 'content_open' });
+            void recordUserEvent({ contentId: latest.id, contentType: type, eventType: 'content_open' });
         }
-        openFeedContent(item, type, needToGet);
-    }, [item.favorited, item.id, type, needToGet]);
+        openFeedContent(latest, type, needToGet);
+    }, [type, needToGet]);
 
     const openActionMenu = useCallback((event: GestureResponderEvent) => {
         onOpenMenu?.(item, type, event);
@@ -328,12 +340,18 @@ export const RenderCardModeItem = memo(({ item, type, needToGet, disableAnimatio
     const cardBgColor = theme.colors.surfaceContainer;
     const textColor = theme.colors.onBackground;
 
+    // Read the item at press time instead of capturing the render-time one: these
+    // rows are memoized on id/favorited and deliberately keep their press handler
+    // identity across feed refreshes.
+    const itemRef = useRef(item);
+    itemRef.current = item;
     const openItem = useCallback(() => {
+        const latest = itemRef.current;
         if (useConsentStore.getState().aiInterestAnalysisEnabled) {
-            void recordUserEvent({ contentId: item.id, contentType: type, eventType: 'content_open' });
+            void recordUserEvent({ contentId: latest.id, contentType: type, eventType: 'content_open' });
         }
-        openFeedContent(item, type, needToGet);
-    }, [item.favorited, item.id, type, needToGet]);
+        openFeedContent(latest, type, needToGet);
+    }, [type, needToGet]);
 
     const openActionMenu = useCallback((event: GestureResponderEvent) => {
         onOpenMenu?.(item, type, event);
@@ -554,7 +572,7 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
             );
         }
         return null;
-    }, [cookies, networkStatus, theme, userHydrated]);
+    }, [networkStatus, theme, userHydrated]);
 
     const sessionTokenRef = useRef("");
     const androidRecommendCursorRef = useRef('');
@@ -1113,6 +1131,8 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
     }, [disableAnimations, domainLabelsEnabled, openActionMenu, visibleDomainKeys]);
 
     const waterfallColumnWidth = Math.max(0, (WindowWidth - 24 - WATERFALL_GAP) / 2);
+    // Domain labels change the estimated card height, so a toggle must re-run the
+    // layout instead of keeping the pre-toggle placements.
     const waterfallLayout = useMemo(() => {
         const heights = [0, 0];
         const placements: WaterfallPlacement[] = [];
@@ -1138,7 +1158,7 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
             placements,
             contentHeight: Math.max(heights[0], heights[1]) + theme.spacing.xl,
         };
-    }, [personalizationEnabled, theme.spacing.xl, visibleFeedList, waterfallMeasuredHeights]);
+    }, [domainLabelsEnabled, personalizationEnabled, theme.spacing.xl, visibleFeedList, waterfallMeasuredHeights]);
 
     useEffect(() => {
         if (displayMode !== 'waterfall') return;

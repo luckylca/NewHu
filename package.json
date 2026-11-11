@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
-    "postinstall": "patch-package --patch-dir project/react-native-liquid-glass/patches && git apply project/react-native-liquid-glass/patches/liquid-glass-kit-native-infra.diff && git apply project/react-native-liquid-glass/patches/liquid-glass-kit-invalidation-coalescing.diff",
+    "postinstall": "node scripts/apply-native-patches.mjs",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "android:dev": "adb reverse tcp:8081 tcp:8081 && expo start --localhost",
@@ -14,7 +14,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "test:gates": "python3 -m unittest discover -s tests/performance -p 'test_*.py'",
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:gates"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

@@ -47,19 +47,19 @@ export type SemanticV2AssetManifest = {
   semanticVersion: string;
   basePath: string;
   totalBytes: number;
-  assets: Array<{
+  assets: {
     name: string;
     path: string;
     size: number;
     sha256: string;
     chunks?: ManifestChunk[];
-  }>;
+  }[];
 };
 
 export type SemanticV2RuntimeAssetUpdate = {
   currentVersion: string;
   latestVersion: string;
-  changedAssets: Array<{ key: SemanticV2AssetKey; label: string; size: number }>;
+  changedAssets: { key: SemanticV2AssetKey; label: string; size: number }[];
   manifest: SemanticV2AssetManifest;
 };
 

@@ -30,7 +30,7 @@ export interface CandidateArticle {
   qualified: boolean;
   rejectionReason?: string | null;
   seenBefore: boolean;
-  sourceOrigins: Array<CandidateSourceOrigin | CandidateSource>;
+  sourceOrigins: (CandidateSourceOrigin | CandidateSource)[];
   queries: string[];
   seedIds: string[];
 }

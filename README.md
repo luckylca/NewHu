@@ -10,7 +10,16 @@ npm install
 npm run android
 ```
 
-Use `npm run lint`, `npm run typecheck`, and `npm test` before committing.
+Use `npm run check` before committing: it runs typecheck, lint, the tsx tests
+and the Python performance gates. `npm run lint`, `npm run typecheck`,
+`npm test` and `npm run test:gates` still work on their own.
+
+`npm install` patches `node_modules/liquid-glass-kit` through
+`scripts/apply-native-patches.mjs`. The patches live in
+`project/react-native-liquid-glass/patches/` and are applied in order; a tree
+that already carries them is detected and skipped, so reinstalling on a built
+checkout is safe.
+
 The login flow uses the local `expo-cookie-storage` Android module, backed by
 `android.webkit.CookieManager`, to read the WebView cookie header including
 HttpOnly session cookies and to clear WebView cookies on logout.
