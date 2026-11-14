@@ -42,7 +42,7 @@ function cardCopy(index: number) {
 
 export default function GlassNextIsolation() {
     const theme = useTheme();
-    const params = useLocalSearchParams<{ exp?: string; cards?: string; autoscroll?: string; src?: string }>();
+    const params = useLocalSearchParams<{ exp?: string; cards?: string; autoscroll?: string; src?: string; t0?: string; t1?: string }>();
     const variant = (['A', 'B', 'C', 'D', 'E'] as const).includes((params.exp ?? '').toUpperCase() as Variant)
         ? (params.exp ?? 'C').toUpperCase() as Variant
         : 'C';
@@ -53,6 +53,11 @@ export default function GlassNextIsolation() {
     // with text inside samples its own glyphs; `themeBackdrop` samples the
     // wallpaper underneath the route instead.
     const sceneSource = params.src === 'theme' ? 'themeBackdrop' : 'routeScene';
+    // Counters are cumulative and a cold start emits a burst of layout, font and
+    // image work. Sampling at 1.5 s measured that burst, not the page. Default to
+    // a settled window and let callers widen it.
+    const t0 = Math.max(1000, Number(params.t0) || 5000);
+    const t1 = Math.max(t0 + 500, Number(params.t1) || 8000);
     const { width: windowWidth } = useWindowDimensions();
     const scrollRef = useRef<ScrollView>(null);
     const [report, setReport] = useState<string>('collecting…');
@@ -124,17 +129,23 @@ export default function GlassNextIsolation() {
             cancelled = true;
             clearInterval(timer);
         };
-    }, [autoscroll, sample]);
+    }, [autoscroll, sample, t0, t1]);
 
     useEffect(() => {
         if (autoscroll) return;
-        const t = setTimeout(async () => {
-            const stats = await sample('static');
+        // Two samples one second apart: the delta is the real idle cost, which a
+        // cumulative counter cannot show on its own.
+        let cancelled = false;
+        const timers: ReturnType<typeof setTimeout>[] = [];
+        timers.push(setTimeout(() => { if (!cancelled) void sample('idle-t0'); }, t0));
+        timers.push(setTimeout(async () => {
+            if (cancelled) return;
+            const stats = await sample('idle-t1');
             if (stats) setReport(JSON.stringify(stats, null, 1));
             setPhase('static');
-        }, 1500);
-        return () => clearTimeout(t);
-    }, [autoscroll, sample]);
+        }, t1));
+        return () => { cancelled = true; timers.forEach(clearTimeout); };
+    }, [autoscroll, sample, t0, t1]);
 
     const topBar = topBarGlass ? (
         <GlassSurface

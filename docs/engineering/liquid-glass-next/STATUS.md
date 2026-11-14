@@ -28,32 +28,47 @@ M0（工程接管与真实基线）—— 隔离实验已出数，视觉缺陷�
 
 ## 实测结果
 
-APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`，已安装并与本地哈希一致。
-每变体冷启动，`cards=12`，静态（未滚动），`uiFrameCount` 为引擎真实调度的玻璃帧数。
+APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`（t0/t1 采样版另一次构建）已安装并与本地哈希一致。
+夹具 `?exp=`，`cards=12`，冷启动，K70 Pro Release。
 
-| 变体 | 组成 | consumerDraw/帧 | effectBuild/帧 | routeTraversal/帧 | regionRecord |
-|---|---|---|---|---|---|
-| A | 纯色卡片 + 纯色顶栏 | **0** | 0 | 1.00 | 0 |
-| B | Local 玻璃卡片 + 纯色顶栏 | **0** | 0 | 1.00 | 0 |
-| C | Backdrop 玻璃卡片 + 纯色顶栏 | **6.0** | 12.0 | 1.25 | 6 |
-| D | Backdrop 卡片 + 玻璃顶栏 | **9.75** | 13.0 | 1.25 | 7 |
-| E | 主题缺省（= 旧行为） | **9.75** | 13.0 | 1.25 | 7 |
+### 静止页面：零重绘
 
-结论（有数的，不是推测）：
+同一次运行里取 t0=5s、t1=8s 两个累计快照，两者**完全相同**：
 
-- Local 玻璃**不注册任何 Consumer**，零背景采样成本 —— 解耦生效，`sampling="local"` 终于可达。
-- 12 张卡片在屏可见 6 张 → 6 个 Consumer，说明可见性裁剪在工作。
-- 每个 Consumer 每帧 **2 次 RenderEffect 构建**（`effectBuild/consumerDraw = 2.0`），说明效果对象**逐帧重建**，没有跨帧复用。这是可直接量化的浪费。
-- D 与 E 完全相同 → 证明主题材质在没有显式 `sampling` 时仍然缺省走 backdrop，旧行为保持。
-
-### 场景源对照（`src=theme`，卡片改采 `themeBackdrop`）
-
-| 变体 | 采样源 | consumerDraw/帧 | effectBuild/帧 | routeTraversal/帧 |
+| 变体 | consumerDraw @t0 | @t1 | effectBuild @t0 | @t1 |
 |---|---|---|---|---|
-| C | `routeScene` | 6.0 | 12.0 | 1.25 |
-| C | `themeBackdrop` | **90.0** | 12.0 | 1.00 |
+| C routeScene | 204 | 204 | 48 | 48 |
+| D routeScene + 玻璃顶栏 | 299 | 299 | 52 | 52 |
+| E 主题缺省 | 221 | 221 | 52 | 52 |
 
-`themeBackdrop` 在视觉上正确（见下节），但消费者重绘次数高出 15 倍：360 次绘制 / 4 帧 / 6 张可见卡片 = 每张卡片在采样窗口内被重绘约 60 次。合理推断是主题壁纸的持续失效在反复拉取所有 Consumer，但这**尚未用 trace 证实**，不得当作结论。`effectBuild` 两次相同（12/帧），说明成本不是来自效果重建，而是来自绘制次数。
+`dumpsys gfxinfo` 静止 3 秒同样报告 `Total frames rendered: 0`。
+
+**结论**：静止的玻璃页面不持续重绘；Effect 在启动时构建一次后复用，不是逐帧重建。
+
+**更正**：本轮早先用 1.5s/2.5s 采样得到的「每帧 6.0 / 9.75 个 Consumer」「每 Consumer 每帧 2 次 effectBuild」是**冷启动瞬态除以帧数的错误算法**，已作废。累计计数器只能取差值，不能除以帧数。
+
+### 滚动工况：这才是真正的成本（3 次重复，ADB 合成滑动，同 APK 同手势）
+
+| 变体 | p95 呈现 | 采样窗口帧数 | 三次重复 |
+|---|---|---|---|
+| A 纯色卡片（无玻璃） | **8 ms** | 558 / 568 / 580 | 8 / 9 / 8 |
+| C `routeScene` 玻璃卡片 | **36–38 ms** | 416 / 418 / 418 | 38 / 36 / 36 |
+| C `themeBackdrop` 玻璃卡片 | **14–15 ms** | 564 / 568 / 578 | 14 / 14 / 15 |
+| E 主题缺省（= 旧行为） | **42 ms** | 392 | 单次 |
+
+`Janky frames (legacy)`：A 1.49%、C-route **100%**、C-theme **0.00%**。
+
+结论：
+
+- 强制 backdrop 的 routeScene 采样把 p95 从 8ms 推到 **36–38ms（约 26fps）**，帧数还少了四分之一 —— 这是"复杂页面卡"的直接来源，且与视觉缺陷同源。
+- 改采 `themeBackdrop` 后 p95 **14ms（约 71fps）**，只比无玻璃差 6ms，帧数恢复到与无玻璃持平。**视觉上同时修好了自采样糊影。**
+- E 与 C-route 同级，证实当前生产行为就是这个最差分支。
+
+口径声明：以上是 `dumpsys gfxinfo` 的 app 帧时间分位数，不是 FrameTimeline 的 Activity 层 present interval；ADB 合成滑动，不是物理手指。两者都必须在下一轮补齐，不得互相顶替。
+
+### 消费者注册数（结构事实，与时间无关）
+
+`regionRecord`：C=6（12 张卡片，屏内可见 6 张 → 可见性裁剪生效），D=7（多一个玻璃顶栏），A/B=0。
 
 ## 已验证的视觉缺陷（截图证据）
 
@@ -71,8 +86,8 @@ APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`，已安�
 
 ## 尚未验证的假设
 
-1. `themeBackdrop` 采样能否让卡片既保留真实折射又没有自采样。
-2. `effectBuild` 逐帧重建能否安全缓存 —— 需要视觉等价证明，不能只看帧率。
+1. ~~`themeBackdrop` 采样能否让卡片既保留真实折射又没有自采样~~ → **已验证**：糊影消失，p95 14ms。
+2. `themeBackdrop` 在**真实业务页面**（Settings / Home / ThemeSet）上的效果与成本 —— 夹具结论不能直接外推到长列表与多 Provider 页面。
 3. 双次视图树遍历（`routeTraversal ≈ 2`）在 pass-through 模式下的实际 UI 线程占比 —— 本次静态测量是 1.25，未进入 pass-through 高频路径。
 4. 滚动工况下的 p95 呈现间隔与 deadline miss —— **尚未测**，需要 FrameTimeline。
 5. 六形状视觉对比 —— **尚未重跑**；且固定参考 PNG 未被 Git 跟踪，干净克隆无法复现（见 `harness-guide.md` §2）。
@@ -86,8 +101,8 @@ APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`，已安�
 
 ## 下一步
 
-1. 查清 `themeBackdrop` 下 consumerDraw 高 15 倍的真正原因（需 Perfetto trace，不是推断）。
-2. 决定 Hyper UI `Surface` 的默认采样：`local`（当前）还是 `themeBackdrop`（视觉正确但绘制次数高）。在查清成本前不切换。
+1. 在真实 Settings 页面把 `Surface` 切到 `themeBackdrop`，截图 + 滚动测量后再决定默认值（夹具已证明它比 routeScene 快 2.5 倍且视觉正确）。
+2. 用 FrameTimeline 复核 p95（当前是 gfxinfo 口径）。
 3. 进入 M1：把光学实现从 `GlassViewRenderer` / Provider 中剥离成独立原生 demo，六形状。
 4. 补 FrameTimeline 滚动工况测量（A/C/D 对照）。
 5. 提交本轮已验证改动。
