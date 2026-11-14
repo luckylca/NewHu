@@ -24,6 +24,12 @@ export interface AppSurfaceProps {
     glassVariant?: GlassVariant;
     /** Reusable material purpose; local renderer selection stays in Liquid Glass runtime. */
     surfaceRole?: GlassSurfaceRole;
+    /**
+     * Backdrop sampling is a per-surface decision, independent of the optical model.
+     * `local` keeps the surface out of the provider's backdrop-consumer set; `backdrop`
+     * samples the real scene behind it. Defaults to `local`.
+     */
+    sampling?: 'local' | 'backdrop';
     borderColor?: ColorValue;
     borderWidth?: number;
     contentStyle?: StyleProp<ViewStyle>;
@@ -46,6 +52,7 @@ export const Surface = React.memo(function Surface({
     material = 'solid',
     glassVariant = 'card',
     surfaceRole = 'staticGroup',
+    sampling = 'local',
     borderColor = 'transparent',
     borderWidth = 0,
     contentStyle,
@@ -87,7 +94,7 @@ export const Surface = React.memo(function Surface({
                 variant={glassVariant}
                 surfaceRole={surfaceRole}
                 positioning="inFlow"
-                sampling="local"
+                sampling={sampling}
                 style={[
                     {
                         width: '100%',
