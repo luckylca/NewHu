@@ -28,6 +28,12 @@ export interface AppSurfaceProps {
      * Backdrop sampling is a per-surface decision, independent of the optical model.
      * `local` keeps the surface out of the provider's backdrop-consumer set; `backdrop`
      * samples the real scene behind it. Defaults to `local`.
+     *
+     * Measured on 9ea3b4d2 over the Settings page, present-interval cadence:
+     * local 3.5% of frames over 1.5x vsync, backdrop with content drawn in flow
+     * 13.4%, backdrop with content above the glass 22%. Retention is not the
+     * limiter for large cards — fill is. Keep large cards local; backdrop
+     * sampling currently pays off on small surfaces only.
      */
     sampling?: 'local' | 'backdrop';
     /**
@@ -67,7 +73,7 @@ export const Surface = React.memo(function Surface({
     glassVariant = 'card',
     surfaceRole = 'staticGroup',
     sampling = 'local',
-    samplingSource = 'themeBackdrop',
+    samplingSource = 'routeScene',
     borderColor = 'transparent',
     borderWidth = 0,
     contentStyle,
@@ -111,6 +117,7 @@ export const Surface = React.memo(function Surface({
                 positioning="inFlow"
                 sampling={sampling}
                 samplingSource={samplingSource}
+                contentPlacement="inFlow"
                 style={[
                     {
                         width: '100%',
