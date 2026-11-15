@@ -1698,3 +1698,35 @@ pass 正常，但底部导航栏（另一个 provider）连图标一起不见了
 
 "着色器收到值但画面不变"时，先查 uniform 是不是只在**另一个分支**被设置；AGSL 对
 "声明了但没 setFloatUniform"不会报错，静默为 0，比 shader 编译失败难查得多。
+
+## 2026-11-15 第三十三轮：导航栏之谜破案 —— 两个独立病因，一个是 JS 的
+
+### 病因一（主要）：我的 TS 改动让 Fabric 视图挂不上
+
+上一轮按压修复里把 `interactionProgress` 在有动画源时改为 `undefined`（想绕开"静态 prop 覆盖
+animatedProps"）。**这导致 GlassTabBar 整条不渲染**（连图标都没有，内容回流填满底部）。
+二分实锤：同构建只回退这一行，导航栏恢复；只加回这一行，导航栏消失。
+教训：对这个 expo Fabric 视图，prop 传 `undefined` 会让挂载失败；animatedProps 也没有接管
+（否则按压本该生效）。`motionX={undefined}` 那种写法并非通用模式。**该改动已永久回退。**
+
+### 病因二：pass 开启时导航栏玻璃体变透明（独立问题，仍在）
+
+TS 回退后、pass 开启时：导航栏**在**（图标、描边正常），但玻璃体消失 —— 背后内容**锐利**
+透出、无模糊。同代码 A/B：`ENABLED=true` 必现，`ENABLED=false` 正常。因果成立。
+
+机制假设（未验证）：导航栏用 `samplingSource="routeScene"`，采样的正是 `«r0»:page-content`
+的 `recorder.contentNode`；pass 的 `ensureSharedPassScene()` 用 `recordOnly(width, height, ...)`
+复用了**同一个** contentNode，crop origin/窗口与消费路径不一致（或录制时消费者被隐藏的时机不同），
+于是导航栏的玻璃采到空场景：sampled.a=0 → 玻璃体 ≈ 只有 tint/surface，内容锐利可见，
+描边和图标（独立的 shader / 子视图）不受影响 —— 与截图完全吻合。
+
+下一步（明确）：给 pass 用**私有场景节点**，不复用 `recorder.contentNode`；或在
+`ensureSharedPassScene` 里沿用消费路径的录制窗口与 origin。验证方法：日志打印导航栏
+`glass.draw()` 时 `backdrop.hasRecording` 与 contentNode origin。
+
+### 当前落地状态（安全）
+
+- `ENABLED=false`，Home 导航栏玻璃正常（截图确认），按压修复保持有效
+  （plain-value 0→0.5：MAE 0.444 / 4.7%）。
+- 已知限制：Fabric 上共享值驱动的按压（animatedProps）到不了原生；`opticalProgressValue`
+  （普通数值）路径可用。要修需要给 expo 视图注册 Reanimated view config 或改用原生手势驱动。
