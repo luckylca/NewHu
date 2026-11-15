@@ -1613,3 +1613,36 @@ ThemeSet 顶栏用 `samplingSource="routeScene"` 动态折射下方正文。用 
 `SearchBar` 的对比度修复上一轮只覆盖了 `glassRenderMode === 'backdrop'`（页面 active 时），
 默认走 `control` 分支，占位文字仍是 `onSurfaceContainerHigh`（#A2A2A2），实测 **1.3:1**。
 改用该表面应有的 `onSurfaceContainer` / `onSurfaceVariantSummary` 后为 **3.01:1**，与玻璃分支一致。
+
+## 2026-11-15 第三十一轮：pass 终于真正渲染出玻璃；单面可用，但底部导航会消失
+
+### 缺的那一环：消费者重绘要让 pass 重跑
+
+上一轮查明 pass 只画一次，之后玻璃面重绘就盖住它。这一轮补上：被覆盖的面在 `onDraw` 里发现
+自己"既没被抑制、也没人替它画过"时，请求 provider `invalidate()` 并跳过自身绘制。于是
+provider 重新录制并重画 pass，形成稳态。
+
+效果立竿见影：
+
+- 探针（`?pass=2`）不再需要抑制任何面就能看到绿色节点 —— 之前必须是"永久抑制所有面"才看得到；
+- 夹具胶囊 ROI 对逐面渲染：**MAE 2.603 / SSIM 0.967**，形状内玻璃形态、边缘高光、色散都正确；
+- 形状外差异集中在下方阴影带（`rows 1450–1550` 平均 10.2），与"外阴影随 pass 一起绘制"一致，
+  不是矩形亮带（早期那种整块 45/255 的亮带没有再出现）。
+
+### 新引入的回归：底部导航整条消失
+
+进程级抑制 `SUPPRESS_SURFACES` 把**没被任何 pass 覆盖**的面也一起隐藏了。Home 上搜索结果栏的
+pass 正常，但底部导航栏（另一个 provider）连图标一起不见了。
+
+改为按视图记录：新增 `PassSurfaceSuppression`（弱引用集合 + 帧内有效，`Choreographer` 下一帧释放），
+只标记**这次 pass 真正画过**的视图（`provider.passConsumerViews()`）。全局布尔量删除。
+
+但即使这样，**开启 pass 时底部导航仍然消失**：该 provider 自己也跑了一次 pass，而它画出来的
+是透明像素，同时它把原本画图标与玻璃的面抑制掉了 —— 于是看到的是页面内容。
+这是下一个要解决的点：要么让该 provider 不参与 pass（模式不允许时不该 arm 抑制），
+要么保证它的 pass 输出非空。
+
+### 当前状态
+
+`ENABLED = false`（截图已确认底部导航恢复正常）。消费者驱动重跑、按视图抑制两套机制保留在代码里，
+下一个实验的起点就是"底部导航 provider 的 pass 为什么输出空"。
