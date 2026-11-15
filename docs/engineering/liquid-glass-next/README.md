@@ -81,7 +81,10 @@ python3 scripts/visual/compare-reference.py --reference off.png --android on.png
    跑之前要满足三个条件：用 `pm install` 而不是 `adb install`；临时 `wm size/density reset`
    到 1440x3200；`GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1`。夹具默认必须保持单形状
    （第二个面只在 `?second=1` 时出现），否则与固定参考图不对等 —— 这个坑真实踩过。
-3. **物理手感**：全部为 ADB 合成手势，不代表真实触摸手感。
+3. **按压态是阶跃的，不是连续的**：`progress` 0/0.25/0.5 三张截图逐像素相同，0.75/0.9/1.0
+   几乎相同 —— 参考光学根本没有 interactionProgress uniform，变化来自独立的按压辉光层。
+   修复方向是把按压形变接进参考光学的坐标链。
+4. **物理手感**：全部为 ADB 合成手势，不代表真实触摸手感。
 4. **pass 不是性能优化**：在现有页面上没有可测收益，它的价值是把多个面合成一趟。
    不要把它记在任何性能收益名下。
 
