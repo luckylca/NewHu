@@ -11,6 +11,7 @@ export interface FeedPageProps<ItemT> {
     back?: () => void;
     actions?: ReactNode;
     topBar?: ReactElement | null;
+    active?: boolean;
     searchAccessory?: ReactNode;
     searchAccessoryHeight?: number;
     searchAccessoryTopSpacing?: number;
@@ -38,6 +39,7 @@ export function FeedPage<ItemT>({
     back,
     actions,
     topBar,
+    active = true,
     searchAccessory,
     searchAccessoryHeight,
     searchAccessoryTopSpacing,
@@ -79,6 +81,7 @@ export function FeedPage<ItemT>({
 
     return (
         <PageScaffold
+            active={active}
             topBar={topBar === undefined
                 ? title == null ? undefined : <TopAppBar title={title} back={back} actions={actions} />
                 : topBar}

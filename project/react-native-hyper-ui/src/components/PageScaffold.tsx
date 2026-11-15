@@ -21,6 +21,8 @@ export interface PageScaffoldProps {
     /** Full top bar height, including the safe area. Defaults to the compact bar. */
     topBarHeight?: number;
     /** Search or another theme-governed functional accessory. */
+    /** Whether this page is the visible one. Inactive pages stop publishing glass. */
+    active?: boolean;
     searchAccessory?: React.ReactNode;
     searchAccessoryHeight?: number;
     searchAccessoryTopSpacing?: number;
@@ -34,6 +36,7 @@ export const PageScaffold = React.memo(function PageScaffold({
     topBar,
     routeBackdropCaptureEnabled = true,
     topBarHeight,
+    active = true,
     searchAccessory,
     searchAccessoryHeight,
     searchAccessoryTopSpacing,
@@ -82,7 +85,7 @@ export const PageScaffold = React.memo(function PageScaffold({
         </View>
     );
 
-    return routeBackdropCaptureEnabled ? <RouteGlassCaptureScope>{scaffold}</RouteGlassCaptureScope> : scaffold;
+    return routeBackdropCaptureEnabled ? <RouteGlassCaptureScope active={active}>{scaffold}</RouteGlassCaptureScope> : scaffold;
 });
 
 /** ScrollView that reserves the initial space below a floating TopAppBar. */

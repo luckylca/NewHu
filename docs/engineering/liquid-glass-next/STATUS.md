@@ -477,9 +477,22 @@ top = containerHeight − bottomInset − GAP − height
 
 这一条正对着目标里的"多层场景合成"：**合成层必须和 surface 的作用域同界**。
 
-### 修法方向
+### 修法（第 17 轮已实现并验证）
 
-引擎侧引入页面作用域：`GlassSurface` 在没有激活的 scope 里**不发布注册项**（保留布局、不绘制）。`RouteGlassCaptureScope` 增加 `active` 参数，页面用 expo-router 的聚焦状态传入；Home 已经知道自己的 `active`，可直接复用。
+引擎侧引入页面作用域 `GlassScopeActiveContext`：
+
+- `RouteGlassCaptureScope` 增加 `active` 参数，向下提供作用域状态；
+- `GlassSurface` 在未激活作用域里**不发布注册项**，并且**回退到 local 材质渲染**；
+- `PageScaffold` / `FeedPage` 透传 `active`，`(tabs)/index.tsx` 把 `activeIndex` 分别喂给 Home 和 User。
+
+关键教训：**只拦注册是不够的。** 第一版只做了 `host.remove(id)`，注册表里确实看不到那条 entry 了，但屏幕上的空玻璃依旧存在 —— 因为 surface 自己的原生视图在原地继续画。必须同时让渲染分支回退，才真正消失。
+
+验证（Release APK，Home 冷启动）：
+
+- 修复前：`(16,126)dp` 处一块 `344×55dp` 空玻璃，内部是背后内容被横向拉伸的重影 —— 见 `.perf-runs/liquid-glass-next/m0/fix-tabbarshell/after.png`；
+- 修复后：Home 画面干净，搜索栏 + 卡片正常，无浮空面板 —— 见 `.perf-runs/liquid-glass-next/m0/scope-fix/home3.png`。
+
+**User 页自身的视觉复验还没做**：ADB 合成点击落在 `y=2800` 会命中系统手势区直接回桌面，本轮没能切换过去。这是验收缺口，不是可以默认成立的事。
 
 底部黑色糊块仍是**另一个独立缺陷**，与本条无关。
 
