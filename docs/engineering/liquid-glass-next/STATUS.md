@@ -1808,3 +1808,36 @@ pass 不是元凶，也不背这个锅。
    err=0 帧仍有双描边）。这是"看起来不一致"的首要来源，属于 AGENTS.md 的采样同步问题族。
 2. pass 默认未开（静态已验证正确，滚动切换是否闪烁未测）。
 3. 交互态（按压/拖拽）没有 pinned WebGL 交互参考图，只能做单调性/幅度自洽验证。
+
+## 2026-11-15 第三十五轮：滚动采样滞后 —— 早期滚动段修复，窗口边界残留
+
+### 根因（逐层追到）
+
+1. 滚动开始时，scroll-window 录制由协调器去抖后才启动（AGENTS.md 的跨 Provider 假滚动防护），
+   此前的帧里消费者采的是**启动时的整屏录制**，且 delta 补偿被 `scrollWindowCaptureActive` 门控 ——
+   未激活窗口时补偿为零，玻璃显示的是**加载时**的内容，随滚动越偏越远（实测 err ≈ 累计滚动量）。
+2. 全量录制从不打滚动戳（`recordedScrollOffsetY` 只在窗口录制时写），补偿无从算起。
+
+### 修复
+
+- 全量 `recordOnly` 后也写 `recordedScrollOffsetY`，并用独立标志 `fullRecordingScrollStampValid`
+  （不复用 `scrollWindowCaptureActive`，否则会跳过区域更新）；
+- 三处补偿点（`recordedOriginYFor`、`referenceBlurredSourceFor`、pass 的 scrollDelta）的
+  门控从"仅窗口激活"扩为"窗口激活 || 全量录制带戳"。
+
+### 实测（Home 搜索栏，同一指标：栏内内容与整页相关求实际采样行）
+
+| 阶段 | 修复前 | 修复后 |
+|---|---|---|
+| 早期/慢速滚动 | err ~1900px | **err 0px, corr 0.98** |
+| 高速惯性中段 | err 300–2000px（两条路径都有） | 仍有 300–1500px 的阵发错位 |
+| 近停（4px/帧） | — | 仍有 err ~1500px 的阵发帧 |
+
+ThemeSet 顶栏（routeScene 验收项）滚动后无错位、无拉伸、无锐利透出，截图确认。
+Home 性能回归：手势窗 p50 8.32 / p95 8.68 / 0% miss —— 与基线持平。
+
+### 残留（下一轮入口）
+
+阵发错位与速度**无**单调关系（低速也犯），疑似发生在窗口重录边界（录制 origin 跳变帧）。
+下一轮：把 `recordWindow` 的 origin/scrollY/bounds 与每帧补偿量一起打进时间序列日志，
+对错位帧做逐帧回放定位。
