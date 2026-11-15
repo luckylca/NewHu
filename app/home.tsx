@@ -7,7 +7,7 @@ import { useUserStore } from '@/src/stores/useUserStore';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setSharedPassEnabled } from '@newhu/react-native-liquid-glass';
+import { setSharedPassEnabled, setSharedPassProbe } from '@newhu/react-native-liquid-glass';
 import { Dimensions, FlatList, InteractionManager, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, View, StyleSheet, Share } from 'react-native';
 import type { FlatListProps, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { Card, FeedPage, Icon, Menu, PageFlatList, PageScrollView, SearchBar, Text, usePageContentInset } from '@/src/ui';
@@ -482,7 +482,9 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
     // feed content or the scroll position between the two frames.
     const { pass } = useLocalSearchParams<{ pass?: string }>();
     useEffect(() => {
-        if (pass !== undefined) setSharedPassEnabled(pass !== '0');
+        if (pass === undefined) return;
+        setSharedPassEnabled(pass !== '0');
+        setSharedPassProbe(pass === '2');
     }, [pass]);
     if (__DEV__ && active) recordPageRenderDiagnostic('home', 'screenRenders');
     const activeRef = useRef(active);
