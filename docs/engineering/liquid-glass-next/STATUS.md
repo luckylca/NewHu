@@ -1441,3 +1441,9 @@ APK SHA-256 `728b4ff904d044f10c2c6e02e2b30f1b2c845985837f4530d817618503d101c0`�
 
 Home 的 p95 在本会话多次测量中落在 8.74–10.94ms，属稳定抖动；单次数字不足以支撑结论，
 因此验收表按三次中位报告，并把这一点写进了 README 与验收文档。
+
+## 2026-11-15 第二十四轮：同一命令重建，产物哈希一致
+
+`npm run android:release:arm64` 全量重建后 APK SHA-256 与验收构建相同（`728b4ff9…`），
+安装后 Home 玻璃正常。`gradlew clean` 会因 Debug 变体的 ninja 缓存失败（`:app:externalNativeBuildCleanDebug`），
+与 Release 无关，已写进验收文档的注意事项。

@@ -44,6 +44,18 @@ Question 使用真实题目 `id=19550517` 测量（脚本要求 `BENCHMARK_QUERY
 - 参考光学（`referenceParity`）在所有路径上都是同一份 AGSL，没有近似替代；
 - 每帧诊断日志已收进 `DEBUG_SHARED_PASS`，默认不产生开销（去掉后 Home p95 从 10.94ms 降到 8.74ms）。
 
+## 构建可复现性
+
+用 `npm run android:release:arm64` 重新完整构建一次，产物 SHA-256 与前一次一致：
+
+```
+728b4ff904d044f10c2c6e02e2b30f1b2c845985837f4530d817618503d101c0
+```
+
+注意：`cd android && ./gradlew clean` 在本机会失败 —— 卡在 `:app:externalNativeBuildCleanDebug`
+的 ninja 缓存（`.cxx/Debug/.../armeabi-v7a`），与 Release 无关，也不影响上面的构建与验收。
+清理 Debug 原生构建目录后再执行 `clean` 即可，未在本轮改动。
+
 ## 视觉证据
 
 `after.png`（各页 run 目录内）为本轮截屏：ThemeSet 主题卡与开关、StorageManagement 环形图与
