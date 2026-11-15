@@ -37,16 +37,22 @@ Home / Settings / StorageManagement / ThemeSet / Question 五页实测：
 
 Home 单次 p95 在本会话观察到 8.74–10.94ms 的抖动，所以它至少跑三次取中位再报。
 
-单 pass 与逐面渲染的等价度（确定性夹具）：玻璃内 MAE **0.028 / 0.006**，SSIM **0.9997 / 0.9999**，
-形状外 MAE **0.0**。明细见 `acceptance-20261115.md`。
+单 pass 与逐面渲染的等价度（确定性夹具，pass 真实绘制时实测）：胶囊 ROI MAE **2.603**，
+SSIM **0.967**。注意：本文件早前版本的 "MAE 0.028 / SSIM 0.9997" 已被证明是**假象** ——
+当时 pass 根本没画出可见像素，A/B 比较的是"有没有 pass 都一样"。任何 pass 等价度数字都必须
+先用 `?pass=2` 探针确认 pass 真的在画。明细见 `acceptance-20261115.md` 与 STATUS.md。
 
 ## 三个必须知道的设计决定
 
 1. **卡片的 `sampling` 是 `local`**，不是 `backdrop`。信息流卡片背后是静态壁纸，实时采样对画面
    没有贡献，却是主要成本（Home 从 8.3ms 恶化到 14.6ms、95% 帧超预算）。
    见 `project/react-native-hyper-ui/src/primitives/Surface.tsx`。
-2. **单 pass 只处理 ≥2 个形状**（`SharedGlassPass.MIN_SHAPES`）。单面场景下 pass 会把消费者
-   自身内容采样两次而出现重影；这个缺陷还没解决，常量注释里写了原因。
+2. **单 pass 当前 `ENABLED = false`**。`MIN_SHAPES = 1`，单面夹具已验证可正确渲染（探针 +
+   MAE 2.603/SSIM 0.967）。生产环境开启的阻塞：pass 的 `ensureSharedPassScene()` 复用
+   `recorder.contentNode`，与导航栏（`samplingSource="routeScene"`）共用一个录制节点，
+   pass 开启时导航栏玻璃体采到空场景而变透明。下一步：pass 用私有场景节点。
+   另有一个已破的假根因：prop 传 `undefined` 会让 expo Fabric 视图挂载失败（曾误判为
+   pass 吃掉了导航栏）。
 3. **参考光学只有一份**。多形状版本是生成的，不是近似重写；任何"为性能而降级光学"的方案都
    应当被拒绝。
 
