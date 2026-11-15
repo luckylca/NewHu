@@ -143,7 +143,10 @@ export default function GlassReferenceParityFixture() {
                                 sampling="backdrop"
                                 samplingSource="routeScene"
                                 interactive={false}
-                                materialOverrides={tokens.materials.surface}
+                                // Deliberately a different material: the pass shares one blur
+                                // radius across every shape it composites, so a second shape with
+                                // a much larger radius shows exactly how much that costs.
+                                materialOverrides={tokens.materials.menu}
                                 style={{ width, height: shape.height, borderRadius: shape.radius, marginTop: 24 }}
                             >
                                 <View style={{ width: '100%', height: '100%' }} />

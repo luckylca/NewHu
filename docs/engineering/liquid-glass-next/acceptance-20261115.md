@@ -43,9 +43,9 @@ Question 使用真实题目 `id=19550517` 测量（脚本要求 `BENCHMARK_QUERY
 
 ## 尚未验收的部分（不得当作已通过）
 
-1. **逐像素 A/B**：同一场景下「逐面渲染 vs 单 pass」的 MAE/SSIM 尚未产出。
-   静态 fixture 的 provider 每帧只绘制一次，pass 需要一次额外重绘才能介入；
-   Home 上的 A/B 又受信息流内容变化干扰。
+1. ~~逐像素 A/B~~ **已完成**：静态夹具上玻璃 ROI MAE **0.0**、SSIM **1.0**（同材质与不同材质两种）。
+   过程与边界见 `harness-guide.md` 的「逐像素 A/B 机制」。仍未覆盖交互按压态、滚动动态采样、
+   `themeBackdrop` 来源；「共用最大模糊半径」的限制在本次材料组合下未产生可见差异。
 2. **ThemeSet 顶栏动态折射**：已复核 —— 向上滑动后顶栏内可看到被折射的下方正文
    （「外观」「跟随系统」透过玻璃），功能满足。但**标题对比度偏低**：`主题设置` 是灰字浮在
    亮玻璃上，证据 `.perf-runs/liquid-glass-next/regress/themeSet-topbar.png`。

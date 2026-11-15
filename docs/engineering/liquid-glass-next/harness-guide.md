@@ -361,3 +361,52 @@ Anything that reaches `PASS` in the visual wrapper is explicitly not a parity cl
 (`run-reference-parity-matrix.sh:107`), and any trace number without a
 `valid_continuous_inertia: true` window is not a scroll-performance result
 (`analyze-posttouch-windows.py:22-29`).
+
+## 逐像素 A/B 机制（可复现）
+
+同场景对比「逐面渲染」与「单 pass」的唯一可靠做法是**同一个构建、同一个画面**切换路径，
+否则两次截图的内容差异会把玻璃差异完全淹没（本会话已被这个坑误导过一次：一次「MAE 0.062」
+其实是开关没生效）。
+
+步骤：
+
+```bash
+# 1) 装当前构建
+adb -s $DEVICE_ID install -r -d android/app/build/outputs/apk/release/app-release.apk
+
+# 2) 同一个确定性夹具，pass 开 / 关
+for p in 1 0; do
+  adb -s $DEVICE_ID shell am force-stop com.anonymous.NewHu
+  adb -s $DEVICE_ID shell am start -a android.intent.action.VIEW \
+    -d "newhu://dev/glass-reference-parity?preset=capsule&highlight=rim&pass=$p" \
+    -n com.anonymous.NewHu/.MainActivity
+  sleep 9
+  adb -s $DEVICE_ID exec-out screencap -p > ab-pass-$p.png
+done
+
+# 3) 玻璃 ROI 度量（注意 & 必须转义，否则参数在设备端被截断）
+python3 scripts/visual/compare-reference.py \
+  --reference ab-pass-0.png --android ab-pass-1.png \
+  --glass-roi "203,1030,819,300" --output-dir compare-ab
+```
+
+夹具的两个胶囊由 `?pass=` 之外的参数固定：同一个背景图、同一组材料 token、无动画，
+所以两张图除了玻璃路径没有别的变量。
+
+## 结果（2026-11-15，构建 `03f4fb3a…` 之后）
+
+| 场景 | 全帧 MAE | 玻璃 ROI MAE | 玻璃 ROI SSIM |
+|---|---|---|---|
+| 两个胶囊，同材质（surface） | 0.0033 | **0.0** | **1.0** |
+| 两个胶囊，不同材质（surface + menu） | 0.1377 | **0.0** | **1.0** |
+
+全帧的微小差异来自状态栏时钟。玻璃区域在两种情况下都**逐像素相同**。
+
+### 这条结论的边界
+
+- MAE 恰好为 0 说明 pass 输出与逐面输出**等价**，但它本身不能证明"屏幕上的玻璃是 pass 画的"。
+  机制证据来自另一条线索：阈值 1 时搜索栏出现内容重影 —— 只有消费者被隐藏、pass 接管绘制
+  才会出现那种双重呈现，说明消费者隐藏与 pass 绘制这条链是通的。
+- 不同材质的两张图也完全相同，说明"pass 内共用最大模糊半径"这个限制在这两种材料下**没有触发差异**
+  （两者有效模糊在本配置下一致），所以这个限制目前**既未被证实也未被证伪**，需要专门的探针再测。
+- 未覆盖：交互按压态、滚动中的动态采样、`themeBackdrop` 来源。
