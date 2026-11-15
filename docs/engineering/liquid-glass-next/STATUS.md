@@ -1730,3 +1730,16 @@ TS 回退后、pass 开启时：导航栏**在**（图标、描边正常），�
   （plain-value 0→0.5：MAE 0.444 / 4.7%）。
 - 已知限制：Fabric 上共享值驱动的按压（animatedProps）到不了原生；`opticalProgressValue`
   （普通数值）路径可用。要修需要给 expo 视图注册 Reanimated view config 或改用原生手势驱动。
+
+### 第三十三轮补充：私有场景节点实验 —— 更糟，已回退
+
+假设"pass 复用 `recorder.contentNode` 弄乱了导航栏的场景"，实现为：pass 用私有
+`LiquidGlassPassScene` 节点 + 在 pass 路径里补录消费者场景。结果：导航栏从"玻璃体透明"
+恶化成"整条消失"。说明问题不只是场景节点共享，还叠加了**注册/隐藏时序**（`recordOnly`
+末尾会 `postInvalidateOnAnimation()` 所有消费者，改变了谁在隐藏窗口内绘制的顺序）。
+
+已回退到共享场景版本，`ENABLED=false`，截图确认 Home 正常。
+
+下一轮的确切入点：**不节流**打印 `consumerBounds` 的完整内容（视图 id + 尺寸 + 注册时刻），
+确认导航栏表面是否、以及何时注册进 `«r0»:page-content` —— 现有的节流日志只显示了第一次
+（仅搜索栏 1146x156），无法判断导航栏是否在后续帧进入隐藏集合。
