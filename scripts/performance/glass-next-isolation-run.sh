@@ -27,10 +27,11 @@ SHARED="${SHARED:-0}"
 SHADOW="${SHADOW:-1}"
 DENSE="${DENSE:-0}"
 PROBE="${PROBE:-0}"
+GLASSN="${GLASSN:-99}"
 SETTLE_MS="${SETTLE_MS:-2500}"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-OUT="$PROJECT_ROOT/.perf-runs/liquid-glass-next/m0/iso-$VARIANT-$SRC-$LAYER-w$WIDTH-h$HEIGHT-s$SHARED-sh$SHADOW-d$DENSE-p$PROBE-$STAMP"
+OUT="$PROJECT_ROOT/.perf-runs/liquid-glass-next/m0/iso-$VARIANT-$SRC-$LAYER-w$WIDTH-h$HEIGHT-s$SHARED-sh$SHADOW-d$DENSE-p$PROBE-g$GLASSN-$STAMP"
 mkdir -p "$OUT"
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -42,7 +43,7 @@ adb -s "$DEVICE_ID" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
 adb -s "$DEVICE_ID" shell wm dismiss-keyguard >/dev/null 2>&1
 
 REF="${GLASS_NEXT_REF:-/dev/glass-next-isolation}"
-URI="newhu://${REF#/}?exp=${VARIANT}&cards=${CARDS}&autoscroll=${AUTOSCROLL}&src=${SRC}&layer=${LAYER}&w=${WIDTH}&h=${HEIGHT}&shared=${SHARED}&shadow=${SHADOW}&dense=${DENSE}&probe=${PROBE}"
+URI="newhu://${REF#/}?exp=${VARIANT}&cards=${CARDS}&autoscroll=${AUTOSCROLL}&src=${SRC}&layer=${LAYER}&w=${WIDTH}&h=${HEIGHT}&shared=${SHARED}&shadow=${SHADOW}&dense=${DENSE}&probe=${PROBE}&glassn=${GLASSN}"
 
 echo "== variant $VARIANT -> $URI"
 # Cold start every run: a warm launch keeps the previous route and dumpsys then
