@@ -424,7 +424,7 @@ Home 处于 PagerView 中，兄弟页面（ThemeSet / Question / Storage）各�
 
 所以真正的缺陷是：**浮动 tab bar 外壳的 frame 发布错了**，把"绝对定位在底部"算成了"页面流内的顶部位置"。`GlassTabBar` 在 `presentation === 'floating'` 时用 `left/bottom` 绝对定位，但发布给注册表的坐标显然走了另一条（流式/未加底部偏移的）路径。
 
-**第 14 轮推翻了这个结论，并找到了真正的机制。**
+**第 14 轮推翻了这个结论。**
 
 先试了"显式给坐标"的修法（给 `GlassSurface` 加 `frameOverride`，`GlassTabBar` 把已知几何 `{x: (windowWidth-barWidth)/2, y: windowHeight-inset-GAP-height}` 传进去）。**画面完全没有变化**，注册表里仍然是 `53,549`。
 
@@ -439,9 +439,23 @@ top = containerHeight − bottomInset − GAP − height
 
 **这个 provider 的容器高度只有约 232dp** —— 也就是搜索栏那块页头的高度。注册表也印证：这个 provider（`«r0»:page-content`）里最靠下的 surface 就是 549–729，再往下什么都没有。
 
-所以真正的缺陷是：**tab bar 的 `GlassOverlay` 被最近的那个 `GlassMaterialProvider` 收走了，而那个 provider 只覆盖页头区域**。`bottom: 8` 于是在 232dp 高的容器里解析，bar 落到 y≈169dp，同时页面底部的 bar 失去了自己的外壳（所以底部只剩镜头和指示器，呈现为黑色糊块）。
+**但第 15 轮的运行时探针证明 232dp 这个推断也是错的。**
 
-这一个原因同时解释了两个缺陷 —— 顶部空玻璃和底部糊块是同一件事。
+在 `GlassTabBar` 里打印 `presentation` 与宿主 `measureInWindow`，屏幕上同时存在**两个实例**：
+
+```
+'[TABBAR]', 'floating', w 216, h 66, win 377x896, inset 0, at (80, 780)
+'[TABBAR]', 'inline',   w 345, h 56, win 377x896, inset 0, at (16, 126)
+```
+
+- `floating` 那个是底部导航，位置正确（y=780dp），**它没有丢外壳**；
+- `inline` 那个 `345×56dp`、位于 `(16,126)dp` —— 正是那块空玻璃。
+
+`presentation="inline"` 的 `GlassTabBar` 只有一处业务调用者：**`SegmentedControl`**。所以那块空玻璃是 Home 的**分段控件**，不是 tab bar 外壳。inline 宿主用的是 `position:'relative'`，跟着页面流排在搜索栏下方，所以 y 才会是 126/169dp —— 与 provider 高度、与 `bottom` 锚定都无关，第 14 轮的反推是错的。
+
+真正待查的是：**这个分段控件的外壳画出来了（还在折射背后的内容），但它自己的标签没画出来**。`SegmentedControl` 通过 `renderItem` 传入标签，而 `GlassTabBar` 里 `renderItem` 确实被读取（`renderVisual = renderItem ?? renderIcon ?? item.label`），所以问题在传给原生/门户的那条渲染路径上。
+
+底部黑色糊块是**另一个独立缺陷**，且与 `floating` tab bar 的外壳无关。
 
 （临时 JS 探针已从源码移除；原生侧的注册表日志仍留在未提交的 provider 文件里，便于下一轮继续对照。）
 
