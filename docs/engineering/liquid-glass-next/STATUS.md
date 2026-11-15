@@ -84,6 +84,69 @@ APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`（t0/t1 �
 
 对照：`.perf-runs/liquid-glass-next/m0/app-settings/screen2.png` 是解耦后的真实设置页，卡片走 local 路径，文字清晰但没有背景折射。
 
+### 真实页面上的 `themeBackdrop`：视觉不可用（已回退）
+
+把 Hyper UI `Surface` 默认切到 `sampling="backdrop"` + `samplingSource="themeBackdrop"` 后，真实设置页整页刷白、文字几乎不可读（`.perf-runs/liquid-glass-next/m0/app-settings-theme/screen.png`），滚动 p95 19ms / 454 帧。
+
+原因：卡片材质（`opacity 0.9`、`saturation 1.5`、浅色 tint）是按"采样深色路由内容"调的；换成采样亮色壁纸后整体过曝。夹具背景是深色，所以夹具上看不出这个问题 —— **夹具结论不能外推到业务页**。
+
+已回退到 `sampling="local"`，设备恢复到可读状态（`/tmp/settings-local.png` 同款）。
+
+**下一步的正确方向不是二选一**：卡片需要的是"卡片下方已合成的场景，且排除卡片自己的子树"。现有 `portalContent` 机制正是把内容画在玻璃之上、且不进路由录制树（`GlassSurface.tsx:507-515`，`pointerEvents="none"`）。把卡片 children 走 `portalContent` 即可同时满足真实折射与文字清晰。
+
+### 内容分层 `contentPlacement="aboveGlass"`：缺陷已修复，零成本
+
+`GlassSurface` 新增 `contentPlacement`。设为 `aboveGlass` 时，children 不再进入被采样的路由树，而是画在宿主叠加层里、玻璃之上（`GlassSurface.tsx:534-541`），叠加层用 `pointerEvents="box-none"` 保留子元素可交互。
+
+截图 `.perf-runs/liquid-glass-next/m0/iso-C-route-above-20261115-091946/screen.png`：
+
+- 卡片文字**完全清晰**，自采样糊影消失。
+- 卡片 05/06 内部能看到下层读数字符被真实折射弯曲 —— 玻璃确实在采样它下方的场景，不是只加色。
+
+滚动成本（3 次重复）：p95 **36 / 36 / 42 ms**，与改动前的 36–38ms 持平。**分层修复不带来性能代价。**
+
+因此现在有了一个视觉正确但性能不可接受的状态：真实折射 + 清晰文字 = 26fps。下一阶段要攻的是 routeScene 采样本身的成本，不是分层。
+
+### 成本归属：个数驱动，不是面积驱动
+
+夹具加了三根独立轴（`w` 卡片宽度、`h` 卡片高度、`shadow`），同 APK 同手势，各 2–3 次重复：
+
+| 对照 | 变化 | p95 | 判定 |
+|---|---|---|---|
+| `w=100` → `w=50` | 采样面积减半，可见张数不变 | 38 → 34 ms | 面积只占 ~4ms |
+| `h=124` → `h=62` | 可见张数翻倍，总面积不变 | 38 → **57 ms** | **个数是主因**，每张约 +3ms |
+| `shared=0` → `shared=1` | 共享整帧录制替代逐卡裁剪录制 | 36 / 36 / 36 → 36 / 38 / 36 | **无可测差异**（早先单次的 42→36 是噪声） |
+| `shadow=1` → `shadow=0` | 去掉每卡一次大半径柔和外阴影 | 36–40 → 30–32 ms，帧数 410 → 495 | 每卡阴影约占 6–8ms、20% 帧预算 |
+
+结论：**每张可见玻璃的固定开销约 3ms**，与采样面积和采样源选择都基本无关。6 张可见卡片 = 36ms 里，约 7ms 是外阴影，约 4ms 随面积，剩下约 24ms 摊在每卡的固定路径上（RenderNode 绘制 + RenderEffect 通道 + 若干矢量绘制）。
+
+`sharedSource` 这个开关保留了，因为它是真实的采样源切换（整帧节点 vs 逐卡裁剪节点），负结果值得能重跑；但**它不带来收益，不要当成优化**。
+
+### Perfetto 定案：成本在“整层 AGSL 通道”，不在采样面积
+
+`.perf-runs/liquid-glass-next/m0/trace-c-route/trace.pftrace`（32MB，20s，3 次滑动，APK 同前）：
+
+- FrameTimeline：506 帧，平均 present 16.1ms，最大 48.5ms。
+- RenderThread `syncAndDrawFrame` 245 次、1363ms → **5.56ms/帧**；其中 `postAndWait` 占 1359ms，说明时间花在等 UI 线程。
+- **`drawLayer [LiquidGlass] 1830.0 x 1100.0` 出现 1627 次**（≈6.6 个/帧）。卡片本身约 1150×310px，光学层被撑到 1830×1100 ≈ **卡片的 5 倍面积**。
+
+原因在 `GlassViewRenderer.opticalInsets()`：`margin = blur×3 + |refractionAmount| + highlightWidth + (outerShadowRadius×3 + offsetY)`。夹具材质下 margin≈328px，四边各 328px，而阴影项（232px）占 margin 的 70%。
+
+更要紧的是：外阴影、内阴影、高光都是**覆盖整个扩展层的 AGSL 通道**（`drawReferenceLightPass` 画满 layerWidth×layerHeight），不是只画边缘一圈。
+
+成本加总（6 张可见卡）：
+
+| 状态 | p95 | 帧数 |
+|---|---|---|
+| 全部通道开启（当前） | 42 ms | 410 |
+| 仅关外阴影 | 32 ms | 496 |
+| 关外阴影 + 高光 + 内阴影 | **27 ms** | 550 |
+| 无玻璃（A 变体） | 8 ms | 568 |
+
+即：6 张卡的 p95 里，约 **15ms 是附加光效通道**，约 **19ms 是主采样通道**，8ms 是页面本身。
+
+**结论**：单纯减少采样面积（`w=50`）没有用，因为面积被 inset 撑大且 pass 覆盖整层。真正有效的两个方向是「每个光效通道只覆盖它实际作用的区域」和「压缩被撑大的扩展层」，后者必须用像素 MAE 把关（AGENTS.md 记录了把独立延伸改 `max` 导致 MAE 2.653→3.061 的失败）。
+
 ## 尚未验证的假设
 
 1. ~~`themeBackdrop` 采样能否让卡片既保留真实折射又没有自采样~~ → **已验证**：糊影消失，p95 14ms。
@@ -101,7 +164,11 @@ APK `9e66f2dbab88d0a85b45710a8dc6ba1703e6464f8894767209fe54d3e650d61e`（t0/t1 �
 
 ## 下一步
 
-1. 在真实 Settings 页面把 `Surface` 切到 `themeBackdrop`，截图 + 滚动测量后再决定默认值（夹具已证明它比 routeScene 快 2.5 倍且视觉正确）。
+1. 光效通道裁剪到实际作用区域（边缘环带）后能省多少，且像素是否逐位不变。
+2. 扩展层 margin 能否收缩 —— 需 MAE 门槛，不能凭直觉。
+2. `aboveGlass` 在**内容自适应高度**的卡片上不成立（子元素不再驱动高度），需要一条明确的尺寸契约。
+3. 可交互卡片（Switch / Slider）在 `box-none` 叠加层上的命中测试尚未验证。
+4. 外阴影能不能改为共享（同尺寸卡共用一张阴影位图），而不牺牲柔和度。
 2. 用 FrameTimeline 复核 p95（当前是 gfxinfo 口径）。
 3. 进入 M1：把光学实现从 `GlassViewRenderer` / Provider 中剥离成独立原生 demo，六形状。
 4. 补 FrameTimeline 滚动工况测量（A/C/D 对照）。

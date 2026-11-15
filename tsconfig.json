@@ -7,6 +7,12 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@newhu/react-native-liquid-glass": [
+        "./project/react-native-liquid-glass/src/index.ts"
+      ],
+      "@newhu/react-native-hyper-ui": [
+        "./project/react-native-hyper-ui/src/index.ts"
       ]
     }
   },

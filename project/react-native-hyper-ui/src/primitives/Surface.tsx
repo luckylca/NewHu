@@ -30,6 +30,20 @@ export interface AppSurfaceProps {
      * samples the real scene behind it. Defaults to `local`.
      */
     sampling?: 'local' | 'backdrop';
+    /**
+     * Which scene a backdrop-sampling surface reads.
+     *
+     * `routeScene` reads the route's own content, which for a content-bearing card
+     * includes the card's own children — that is what smeared every card's own text.
+     * `themeBackdrop` reads the wallpaper instead and removes that smear, but on a
+     * real page it washes the card out to near-white: the card palette is tuned for
+     * a dark route background, not for a bright wallpaper. Neither is a drop-in for
+     * cards; the correct source is the composited content beneath the card with its
+     * own subtree excluded. Defaults to `themeBackdrop` because a caller that has
+     * already opted into backdrop sampling should not silently inherit the
+     * self-sampling defect.
+     */
+    samplingSource?: 'routeScene' | 'themeBackdrop';
     borderColor?: ColorValue;
     borderWidth?: number;
     contentStyle?: StyleProp<ViewStyle>;
@@ -53,6 +67,7 @@ export const Surface = React.memo(function Surface({
     glassVariant = 'card',
     surfaceRole = 'staticGroup',
     sampling = 'local',
+    samplingSource = 'themeBackdrop',
     borderColor = 'transparent',
     borderWidth = 0,
     contentStyle,
@@ -95,6 +110,7 @@ export const Surface = React.memo(function Surface({
                 surfaceRole={surfaceRole}
                 positioning="inFlow"
                 sampling={sampling}
+                samplingSource={samplingSource}
                 style={[
                     {
                         width: '100%',
