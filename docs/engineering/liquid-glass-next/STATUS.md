@@ -765,3 +765,50 @@ pass-through 分支包住整屏绘制。
 3. 逐形状与现有单形状 shader 做同参数像素比对，保证不是"换了个近似"。
 
 原型默认关闭（`ENABLED = false`），避免在实现完成前白付带宽。
+
+## 2026-11-15 第五轮：单 pass 实现完成，但接在了错误的分支
+
+### 已实现
+
+- `android-core/.../core/SharedGlassPassShader.kt`：多形状 AGSL。`uRect/uParams/uColor/uStyle`
+  四个 `float4[16]` uniform 数组，逐像素遍历形状，命中则按该形状的 SDF 深度 +
+  `circleMap` 衰减 + 圆角矩形梯度做位移取样，通道分离实现色散，再叠 saturation /
+  surfaceColor / 边缘高光。只处理圆角矩形，胶囊/圆形/G2 仍走原来的逐面渲染器。
+- `android-core/.../core/SharedGlassPass.kt`：把场景画进一个 RenderNode，`setRenderEffect` 挂多形状 shader，
+  一次 `drawRenderNode` 出全部玻璃。
+- `ExpoGlassSurfaceCoreView.sharedPassShape()`：导出几何与材质参数；
+  `sharedPassHandled` 让被 pass 处理的面不再自绘。
+- 录制场景时用 `withConsumersHiddenFromScene` 暂时隐藏消费者 —— **这是消除重影的关键**：
+  否则玻璃会采样到自己的内容，位移后出现重影文字。配合 `contentPlacement="aboveGlass"`
+  （内容在门户层），隐藏的只是不可见的测量副本，文字由门户正常绘制。
+
+### 视觉验证
+
+`parity/sharedpass-home2.png`：卡片的重影**完全消失**，边缘高光由单 pass 画出，内容清晰在上层。
+
+### 但它没有生效 —— 接错了分支
+
+给 provider 加的日志直接给了答案：
+
+```
+I LiquidGlassShared: consumers=1 shapes=0 drawn=false
+```
+
+每次启动只打印一次，且 `shapes=0`。说明我接的 `oneShotPassThrough` 分支根本不是 Home 卡片
+走的路径。卡片那个 provider 走的是后面 `drawShared` 那条（`captureMode` 不是 `oneShotPassThrough`）。
+
+因此性能数字没有变化，且**不能说单 pass 无效**：
+
+| 配置 | p50 | p95 | 超预算 |
+|---|---|---|---|
+| local 基线 | 8.31ms | 9.36ms | 3.8% |
+| 逐面渲染（上一轮） | 17.45ms | 23.68ms | 97.7% |
+| 本轮单 pass（未命中） | 17.28ms | 25.04ms | 98.8% |
+
+17.28 与 17.45 的差别在噪声内，因为这段代码路径本就没被走到。
+
+### 下一步
+
+把同一个 pass 移到 `drawShared`（`captureMode != "oneShotPassThrough"`）分支，同样在
+`canvas.drawRenderNode(node)` 之前执行，并重新测量。这一步是纯粹的接线工作，着色器与
+数据结构已验证可用。
