@@ -46,7 +46,9 @@ Question 使用真实题目 `id=19550517` 测量（脚本要求 `BENCHMARK_QUERY
 1. **逐像素 A/B**：同一场景下「逐面渲染 vs 单 pass」的 MAE/SSIM 尚未产出。
    静态 fixture 的 provider 每帧只绘制一次，pass 需要一次额外重绘才能介入；
    Home 上的 A/B 又受信息流内容变化干扰。
-2. **ThemeSet 顶栏动态折射**：本轮截图停在列表顶部，顶栏下方没有滑过的正文，
-   未能复核「顶栏采样滑过正文」这一要求。
+2. **ThemeSet 顶栏动态折射**：已复核 —— 向上滑动后顶栏内可看到被折射的下方正文
+   （「外观」「跟随系统」透过玻璃），功能满足。但**标题对比度偏低**：`主题设置` 是灰字浮在
+   亮玻璃上，证据 `.perf-runs/liquid-glass-next/regress/themeSet-topbar.png`。
+   这是视觉质量问题，尚未修复。
 3. **物理手感**：全部为 ADB 合成手势，不代表真实手指触感。
 4. 六形状原生视觉对照仍被 HyperOS `INSTALL_FAILED_USER_RESTRICTED` 挡住。

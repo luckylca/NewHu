@@ -1282,3 +1282,9 @@ Home / Settings / StorageManagement / ThemeSet / Question 全部测完，p50 均
 p95 8.66–8.81ms，超预算 0.0%–2.7%。完整环境与证据路径见
 `docs/engineering/liquid-glass-next/acceptance-20261115.md`。
 设备 `screen_off_timeout` 已从 1800000 恢复为 600000。
+
+### ThemeSet 顶栏复核
+
+滑动后顶栏确实折射下方正文，但标题为灰字压在亮玻璃上，对比度偏低（截图
+`.perf-runs/liquid-glass-next/regress/themeSet-topbar.png`）。功能达标、可读性未达标，
+待处理项已写入验收文档。
