@@ -74,11 +74,9 @@ python3 scripts/visual/compare-reference.py --reference off.png --android on.png
 ## 已知缺陷与未验收项
 
 1. **单面场景重影**：`MIN_SHAPES=1` 时消费者自身内容被画两次。修好才能让搜索栏也进 pass。
-2. **ThemeSet 顶栏标题对比度**：顶栏确实折射下方正文（功能达标），但灰字压在亮玻璃上可读性差。
-   证据 `.perf-runs/liquid-glass-next/regress/themeSet-topbar.png`。
-3. **六形状原生对照**：被 HyperOS `INSTALL_FAILED_USER_RESTRICTED` 挡住，未做。
-4. **物理手感**：全部为 ADB 合成手势，不代表真实触摸手感。
-5. **pass 不是性能优化**：在现有页面上没有可测收益，它的价值是把多个面合成一趟。
+2. **六形状原生对照**：被 HyperOS `INSTALL_FAILED_USER_RESTRICTED` 挡住，未做。
+3. **物理手感**：全部为 ADB 合成手势，不代表真实触摸手感。
+4. **pass 不是性能优化**：在现有页面上没有可测收益，它的价值是把多个面合成一趟。
    不要把它记在任何性能收益名下。
 
 ## 踩过的坑（省下一次重走）

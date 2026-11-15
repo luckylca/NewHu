@@ -110,6 +110,10 @@ export const TopAppBar = React.memo(function TopAppBar({ title = '', largeTitle,
                 positioning={floating ? 'floating' : 'inFlow'}
                 sampling="backdrop"
                 samplingSource={samplingSource}
+                // The title has to sit above the glass. Left in flow it is composited
+                // into the lens, and routeScene sampling washes it out to a pale grey
+                // that is unreadable against the bar - visible on ThemeSet.
+                contentPlacement="aboveGlass"
                 inlineBackdrop
                 style={{ width: '100%', height: barHeight, backgroundColor: 'transparent' }}
             >

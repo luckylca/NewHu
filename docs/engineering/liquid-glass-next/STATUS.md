@@ -1412,3 +1412,17 @@ APK SHA-256 `84c074ebc68ebba87599dcf1145817bf703f6f11b6e8b4f4d4af41fc6a9a45f5`�
 - `npm run lint`：0 error，1 个历史遗留的 unused eslint-disable 警告
 - `npm test`：165 passed / 0 failed
 - `git diff --check`：干净
+
+## 2026-11-15 第二十二轮：ThemeSet 顶栏对比度修复
+
+顶栏标题原先与玻璃同层，被 routeScene 采样冲淡成浅灰，`主题设置` 与返回箭头在亮玻璃上几乎读不出来。
+`TopAppBar` 的 `GlassSurface` 改为 `contentPlacement="aboveGlass"`，标题与箭头恢复 `onGlass` 深色。
+
+影响面是所有使用 `TopAppBar` 的页面，因此一并核对 Settings 与 Home，并复测两页帧率：
+
+| 页面 | 修复前 | 修复后 |
+|---|---|---|
+| ThemeSet | 8.34 / 8.76 / 0.2% | **8.32 / 8.69 / 0.0%** |
+| Settings | 8.33 / 8.74 / 1.6% | **8.33 / 8.65 / 0.9%** |
+
+没有退化，反而略好。README 的未修缺陷清单已相应更新。

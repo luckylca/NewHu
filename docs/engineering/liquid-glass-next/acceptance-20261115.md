@@ -51,9 +51,9 @@ Question 使用真实题目 `id=19550517` 测量（脚本要求 `BENCHMARK_QUERY
 1. ~~逐像素 A/B~~ **已完成**：静态夹具上玻璃 ROI MAE **0.0**、SSIM **1.0**（同材质与不同材质两种）。
    过程与边界见 `harness-guide.md` 的「逐像素 A/B 机制」。仍未覆盖交互按压态、滚动动态采样、
    `themeBackdrop` 来源；「共用最大模糊半径」的限制在本次材料组合下未产生可见差异。
-2. **ThemeSet 顶栏动态折射**：已复核 —— 向上滑动后顶栏内可看到被折射的下方正文
-   （「外观」「跟随系统」透过玻璃），功能满足。但**标题对比度偏低**：`主题设置` 是灰字浮在
-   亮玻璃上，证据 `.perf-runs/liquid-glass-next/regress/themeSet-topbar.png`。
-   这是视觉质量问题，尚未修复。
+2. ~~ThemeSet 顶栏对比度~~ **已修**：顶栏内容原先与玻璃同层（`contentPlacement` 默认 `inFlow`），
+   被 routeScene 采样冲淡成浅灰。`TopAppBar` 改为 `contentPlacement="aboveGlass"` 后标题与返回箭头
+   恢复为 `onGlass` 的深色，同时 Settings / Home 顶栏一并核对通过。
+   复测：ThemeSet 8.32/8.69/0.0%、Settings 8.33/8.65/0.9%，无退化。
 3. **物理手感**：全部为 ADB 合成手势，不代表真实手指触感。
 4. 六形状原生视觉对照仍被 HyperOS `INSTALL_FAILED_USER_RESTRICTED` 挡住。
