@@ -1035,3 +1035,40 @@ AGSL 禁止的是**动态索引**，不是数量。所以把 16 个形状槽**�
 - `SharedGlassPass.ENABLED = false`，画面未受影响；
 - 纹理通道保留但精度不达标，不作为最终方案；
 - 逐面渲染器仍是唯一出图路径，参考像素指标（MAE 2.65 / SSIM 0.9358）未被触动。
+
+## 2026-11-15 第十一轮：展开式参考光学能出图了
+
+### 结果
+
+生成的 AGSL 在设备上 link 并实际出图：
+
+```
+I LiquidGlassShared: reference multi-shape shader linked: chars=62499 slots=38 shapes=4
+```
+
+62KB 源码、38 个逐面 slot × 4 个形状槽。tab bar 的玻璃（外壳 + 选中镜头）由这一趟 pass 画出，
+边缘高光与折射都在。
+
+### 关键修正
+
+1. **每个形状槽需要自己的一份 helper**：`g2Sdf`、`sampleToggleCombinedBackdrop` 直接引用 uniform，
+   只给 body 加后缀会导致 `unknown identifier 'g2Point0'`。现在按槽复制 helper 并统一改名。
+2. **坐标系**：参考着色器的 `glassOrigin` 是「所在图层的原点」，而上一版我传了屏幕坐标，
+   形状落在错误位置。现在 `main` 里用节点坐标调用 `shapeSample`，Rect 判定仍用屏幕坐标，
+   并在 pass 内把每槽 `glassOrigin` 覆写为「形状角点 − pass 原点」。
+
+### 仍然存在的两个缺陷（因此默认关闭）
+
+1. **形状之外有矩形色差**：pass 节点范围内、但没有被任何形状覆盖的像素，颜色与场景不完全一致
+   （RenderEffect 的线性空间往返带来的舍入），表现为一圈矩形亮带。
+2. **叠放顺序不确定**：`consumerBounds.keys` 的迭代顺序决定了形状合成次序，
+   而 tab 外壳与选中镜头是重叠的，顺序颠倒就会画反。
+
+### 下一步
+
+1. 顺序：给每个形状带上来源视图的绘制序（或直接按 z/elevation/注册顺序排序），在 `SharedGlassPass`
+   内排序后再合成；
+2. 矩形色差：把 pass 节点的范围收紧到形状并集本身（padding 归零），并做一次
+   「开关 pass 的像素差分」来量化残余；若仍有系统性偏移，则在 shader 里对非形状区域直接
+   `discard` 让场景透过（节点透明，不覆盖底层），这比逐像素复现更可靠；
+3. 之后再把卡片的 provider（`oneShotPassThrough` 分支）接进来 —— 那才是 91 个面的大头。
