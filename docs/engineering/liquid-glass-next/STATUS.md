@@ -408,7 +408,25 @@ Home 处于 PagerView 中，兄弟页面（ThemeSet / Question / Storage）各�
 
 原有两个候选机制（悬空门户 Surface / 各向异性采样缩放）**均排除**。
 
-接下来要确认的是：这块 surface 属于哪个兄弟页面，以及它为什么会被注册到可见 provider 上（`GlassOverlay`/provider id 解析在 PagerView 下是否串了）。
+**第 13 轮把归属查清了，上一段的猜测是错的。**
+
+先否掉"兄弟页面挂错 provider"：日志显示这块 surface 的 `surfaceProvider` 与宿主 `thisProvider` **完全一致**（都是 `«r0»:page-content`），和搜索栏同一个 provider。它不是串页。
+
+再做 JS 侧探针（对 344×55dp 的 surface 打印 `variant`），一次拿到身份：
+
+```
+'[GLASSPILL]', '«r5»', 'tabBarShell', 'staticGroup', 'routeScene', 'inFlow', 344, 55, 16, 169
+```
+
+也就是说，**这块空玻璃是 `GlassTabBar` 的外壳（`variant="tabBarShell"`），它把自己发布的 frame 算成了 (16, 169)dp** —— 而 tab bar 实际在屏幕底部（约 822dp）。原生侧按注册表里的 frame 绘制玻璃层，于是页面顶部出现一块 344×55dp、没有任何子元素的空玻璃。
+
+底部那两块 `id=352/400`（provider `«r2»`）是 tab bar 的**镜头和指示器**，位置正确；错的只有外壳。
+
+所以真正的缺陷是：**浮动 tab bar 外壳的 frame 发布错了**，把"绝对定位在底部"算成了"页面流内的顶部位置"。`GlassTabBar` 在 `presentation === 'floating'` 时用 `left/bottom` 绝对定位，但发布给注册表的坐标显然走了另一条（流式/未加底部偏移的）路径。
+
+下一步是定位这条 frame 的来源函数并修正它 —— 这属于坐标发布层的 bug，不是着色器、不是 provider 归属、不是孤儿节点。
+
+（临时 JS 探针已从源码移除；原生侧的注册表日志仍留在未提交的 provider 文件里，便于下一轮继续对照。）
 
 1. **悬空的门户 Surface**：某个组件在 Home 上返回 null 或被卸载，但它的 portal 条目没有从 host 移除，于是留下一块没有内容的玻璃，停在旧位置。
 2. **各向异性采样缩放**：这块大宽高比的胶囊在 `referenceParity` 下把 `CONTENT_SCALE` / `LAYER_SCALE` 算错，导致 X 方向被压缩后拉伸。
