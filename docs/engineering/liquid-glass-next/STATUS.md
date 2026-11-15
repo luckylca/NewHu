@@ -516,7 +516,31 @@ I ActivityManager: Process com.anonymous.NewHu has died: fg TOP
 
 **当前状态**：Home 已修复（无空玻璃），但 User 页不可用。这是硬阻塞，优先级高于任何性能与像素验收。
 
-下一步方向：查 User 页的嵌套结构 —— 每层 `RouteGlassCaptureScope` / `GlassCaptureSourceView` 都会加一层 RenderNode，若页面内部又嵌套了 provider 或捕获源，深度会迅速累积；同时要排除捕获源把自己的子树录进去造成的自引用。
+### 崩溃根因（第 18 轮定位完成）
+
+二分链（每次一个 Release 构建、装同 APK、点同一个 tab 节点）：
+
+| 变体 | 结果 |
+|---|---|
+| 完整现状 | 崩 |
+| 去掉渲染回退（只留注册门控） | 崩 |
+| 作用域门控整个关掉 | 崩 |
+| **`SegmentedControl` 不用玻璃实现** | **活** |
+| inline 外壳改 `sampling="local"` | 崩 |
+| inline 不渲染选中镜头 | **活** |
+| inline 镜头改采 `themeBackdrop` | **活，且玻璃保留** |
+
+结论：崩溃来自 **inline 模式下的选中镜头 `NativeGlassSurface`**，与外壳、与页面作用域门控都无关。
+
+机制是 RenderEffect 自引用环：inline 控件画在页面自己的 route 捕获源**内部**，而镜头又去采样这个捕获源作为 RenderEffect 输入 —— 于是捕获出来的 RenderNode 里包含了「正在消费它的那个镜头」，`RenderNode::prepareTreeImpl` 就绕着这个环递归到爆栈。浮动的 tab bar 没这个问题，因为它的镜头在 provider 级 overlay 层里，位于捕获源之外。
+
+同页的玻璃外壳不崩，是因为它走 `inlineBackdrop` 那条绘制路径，输入不是同一个捕获源。
+
+**修复**：`GlassTabBar` 的镜头采样源按呈现方式分流 —— floating 仍采 `routeScene`（保持视觉等价），inline 改采 `themeBackdrop`（壁纸不可能是镜头的祖先，环断开）。
+
+验证：User 页正常进入，进程存活，分段控件的选中镜头仍是真玻璃（`.perf-runs/liquid-glass-next/m0/scope-fix/user-lens-fix.png`）。
+
+**遗留**：选中项文字 `瀑布流` 现在压在深色镜头上，对比度偏低 —— 标签颜色仍在用 `onBackground`，需要按镜头明度调整。这是复验中暴露的视觉缺陷，未修。
 
 ### 剩余缺口
 
