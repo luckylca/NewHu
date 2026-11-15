@@ -4,9 +4,10 @@ import { fetchAndroidRecommendPage } from '@/src/services/androidRecommendServic
 import { fetchRecommendationSourcePage } from '@/src/services/candidateSourceService';
 import { useContentStore } from '@/src/stores/useContentStore';
 import { useUserStore } from '@/src/stores/useUserStore';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setSharedPassEnabled } from '@newhu/react-native-liquid-glass';
 import { Dimensions, FlatList, InteractionManager, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, View, StyleSheet, Share } from 'react-native';
 import type { FlatListProps, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { Card, FeedPage, Icon, Menu, PageFlatList, PageScrollView, SearchBar, Text, usePageContentInset } from '@/src/ui';
@@ -476,6 +477,13 @@ type PendingProductPage = {
 };
 
 const HomeScreen = ({ active = true }: HomeScreenProps) => {
+    // Verification hook: ?pass=0|1 flips the shared glass pass on the running screen,
+    // so pass on and pass off can be captured from one build without changing the
+    // feed content or the scroll position between the two frames.
+    const { pass } = useLocalSearchParams<{ pass?: string }>();
+    useEffect(() => {
+        if (pass !== undefined) setSharedPassEnabled(pass !== '0');
+    }, [pass]);
     if (__DEV__ && active) recordPageRenderDiagnostic('home', 'screenRenders');
     const activeRef = useRef(active);
     activeRef.current = active;
@@ -1253,6 +1261,7 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
 
     return (
         <FeedPage
+            active={active}
             searchAccessory={searchAccessory}
             searchAccessoryTopSpacing={MAIN_PAGE_TOP_SPACING}
             searchAccessoryBottomSpacing={10}

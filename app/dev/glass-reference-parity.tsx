@@ -5,6 +5,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/src/ui/theme';
 
+// Pin the core engine at module scope: the engine is fixed when a provider mounts,
+// so pinning it inside the component would arrive after the tree already exists and
+// the fixture's surfaces would quietly fall back to the legacy path.
+setGlassNativeEngine('core');
+
 const FIXTURE_HEIGHT = 240;
 const PRESETS = {
     small: { width: 112, height: 52, radius: 26 },
@@ -44,9 +49,6 @@ export default function GlassReferenceParityFixture() {
         // One build, one scene, two paths: the toggle exists so the per-surface
         // renderer and the shared pass can be compared on identical pixels.
         if (pass === undefined) return;
-        // The shared pass lives in the core engine; the legacy Expo provider has its
-        // own drawing path, so pin the engine here or the comparison measures nothing.
-        setGlassNativeEngine('core');
         setSharedPassEnabled(pass !== '0');
     }, [pass]);
 

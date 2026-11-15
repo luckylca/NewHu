@@ -1187,3 +1187,44 @@ A/B 夹具必须让 core provider **从一开始**就被挂载：在 `app/_layou
 外层 module scope）先 pin 引擎再渲染树，或者直接复用 `GlassTabBar` 那套 `RouteGlassCaptureSource`
 + core provider 的结构，把两个确定性胶囊放进去。之后按同一帧、同一内容、同一 ROI 出
 MAE / SSIM，才算完成「逐像素 A/B」这条验收。
+
+## 2026-11-15 第十五轮：发现 pass 被 tracing 挡在门外，同时也发现它在正常使用中根本不参与
+
+### 真 bug：pass 只在性能采集期间运行
+
+`ExpoGlassProviderCoreView.dispatchDraw()` 原本是：
+
+```kotlin
+if (!LiquidGlassTrace.isEnabled()) { dispatchProviderChildren(canvas); return }
+```
+
+而整条单 pass 逻辑写在后面的 `dispatchProviderChildren()` 里。也就是说 **tracing 关闭时 pass 从不执行**，
+普通使用只有逐面渲染；只有跑性能脚本（会开启 tracing）时才走 pass。
+
+已改成「需要 pass 时不提前返回」，并额外把 pass 尝试提到 `recorder.hasConsumers` 之前
+（新文件 `SharedGlassPassWiring.kt`）：一个面可能已经登记在 `consumerBounds` 里，
+但 recorder 还没接管它，而 pass 只需要几何和已录制的场景。
+
+### 更重要的负结果：正常使用中每个 provider 只有一个玻璃面
+
+关掉 tracing、正常启动 Home、滑动后看日志：
+
+```
+I LiquidGlassShared: oneShot id=«r0»:page-content consumers=1 shapes=1 drawn=false tick=199
+```
+
+197 条全是 `shapes=1`，**没有任何 `shapes>=2`**。`MIN_SHAPES = 2` 因此永远不满足 ——
+pass 在真实使用中一次都没有参与。tab bar 在这个布局里是**一个** GlassSurface（选中镜头是它的内容，
+不是第二个 surface），不是一个 provider 下的两个面。
+
+这同时说明：第 29 轮那个 **p50 8.32ms / 3.5%** 的功劳属于「卡片改 local 采样」，
+不属于单 pass（那次测量时 pass 确实在跑，但正常使用时它不跑，两者数值又一致，
+说明 pass 的收益在这些面上本来就不显著）。
+
+### 因此下一轮的选择只有三条
+
+1. `MIN_SHAPES = 1`：让单个面也走 pass，但要先解决历史上「阈值 1 更慢」的原因（整屏填充）；
+2. 让同一个 provider 下的多个面真正聚合（tab bar 的镜头拆成独立 surface 才有第二个面）；
+3. 放弃 pass 路线，改为削减逐面捕获成本（真正的成本在「每次 `Consumer.onDraw` 重放整份显示列表」）。
+
+在拿到明确证据前不建议继续加 pass 的复杂度：它现在是**验证过的可运行代码**，但**不是已验证的优化**。
