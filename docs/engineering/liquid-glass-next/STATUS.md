@@ -812,3 +812,50 @@ I LiquidGlassShared: consumers=1 shapes=0 drawn=false
 把同一个 pass 移到 `drawShared`（`captureMode != "oneShotPassThrough"`）分支，同样在
 `canvas.drawRenderNode(node)` 之前执行，并重新测量。这一步是纯粹的接线工作，着色器与
 数据结构已验证可用。
+
+## 2026-11-15 第六轮：单 pass 接进 `drawShared`，第一次测到真实收益
+
+### 接线
+
+把同一个 pass 移到 `drawShared` 分支：`drawShared` 用包了
+`withConsumersHiddenFromScene` 的绘制闭包录制场景，随后 `SharedGlassPass.draw(
+canvas, width, height, recorder.contentNode, shapes)` 一次画完所有玻璃。
+
+### 三个错误假设被日志逐个推翻
+
+1. **以为卡片是消费者** —— 不是。Home 上只有 3 个 backdrop 消费者：tab 外壳 `1146×156`、
+   选中镜头 `700×212`、指示器 `299×156`。业务卡片走 `StaticCardSurface`，根本不是 backdrop 消费者。
+   之前 p50 从 8.31 掉到 15.98，是**这 3 个面各自重放整页**造成的，不是 8 张卡片。
+2. **以为接错分支** —— 第 22 轮接在 `oneShotPassThrough`，日志 `consumers=1 shapes=0`；
+   本轮接进 `drawShared` 才命中 `«r2»` 的 2 个面。
+3. **以为胶囊要排除** —— 三个面全是胶囊（radius = 半高），被我的"只处理圆角矩形"过滤全拒。
+   胶囊本来就是 radius 触到半短边的圆角矩形，SDF 天然支持；去掉过滤后 `shapes=2`，pass 才真正生效。
+
+### 收益（手势窗口内，Release，120Hz）
+
+| 配置 | 帧数 | p50 | p95 | 超预算 |
+|---|---|---|---|---|
+| local 基线 | 636 | 8.31ms | 9.36ms | 3.8% |
+| 逐面渲染 | 263 | 17.45ms | 23.68ms | 97.7% |
+| 单 pass，阈值 ≥2 个面 | 331 | **15.70ms** | **21.95ms** | 97.6% |
+| 单 pass，阈值 ≥1 个面 | 313 | 16.27ms | 22.88ms | 96.5% |
+
+结论一：**单 pass 确实有效**，仅合并 `«r2»` 的两个面就把 p50 拉低 1.75ms。
+结论二：**阈值不能降到 1** —— 全屏 pass 的填充成本固定，为一个小形状付它不划算（16.27 反而更差）。
+这个数字现在写进了 `SharedGlassPass.MIN_SHAPES` 的注释里。
+
+### 但发现了新的视觉缺陷（因此默认关闭）
+
+`parity/onepass-active.png` 的 tab bar 区域：pass 覆盖的矩形范围出现**可见接缝**，
+tab 外壳周围有一圈更亮的矩形。说明 pass 节点里 `content.eval(p)` 的坐标系与录制场景的
+坐标不一致（provider 的 canvas 平移与节点本地坐标没有对齐），身份路径无法逐像素复现。
+
+所以在修好坐标之前，`ENABLED = false` —— 不能带着接缝上线。收益数字保留在上面，
+它不是估算，是实测。
+
+### 下一步
+
+1. 对齐坐标系：把 provider canvas 的平移量传给 shader（或把 pass 节点的位置设为 provider 在窗口中的位置），
+   使 `content.eval(p)` 与场景逐像素一致；
+2. 修正后再测一次，确认 p50 仍 ~15.7ms 且接缝消失；
+3. 之后才谈把搜索栏（`«r0»:page-content`，1 个面）也纳入。
