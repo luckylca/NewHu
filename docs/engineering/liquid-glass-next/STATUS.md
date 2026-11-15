@@ -424,7 +424,24 @@ Home 处于 PagerView 中，兄弟页面（ThemeSet / Question / Storage）各�
 
 所以真正的缺陷是：**浮动 tab bar 外壳的 frame 发布错了**，把"绝对定位在底部"算成了"页面流内的顶部位置"。`GlassTabBar` 在 `presentation === 'floating'` 时用 `left/bottom` 绝对定位，但发布给注册表的坐标显然走了另一条（流式/未加底部偏移的）路径。
 
-下一步是定位这条 frame 的来源函数并修正它 —— 这属于坐标发布层的 bug，不是着色器、不是 provider 归属、不是孤儿节点。
+**第 14 轮推翻了这个结论，并找到了真正的机制。**
+
+先试了"显式给坐标"的修法（给 `GlassSurface` 加 `frameOverride`，`GlassTabBar` 把已知几何 `{x: (windowWidth-barWidth)/2, y: windowHeight-inset-GAP-height}` 传进去）。**画面完全没有变化**，注册表里仍然是 `53,549`。
+
+原因是：原生侧 `consumerBounds` 根本不用 JS 的 frame，而是自己 `getLocationInWindow()` 算的。所以那个 549 是**视图真实的屏幕位置**，不是发布错误。
+
+于是反推几何：x=16dp 符合 floating 的水平公式（(376−344)/2=16），而 y=169dp 只能由 `bottom` 锚定得出：
+
+```
+top = containerHeight − bottomInset − GAP − height
+169 = H − 8 − 55   →   H ≈ 232dp
+```
+
+**这个 provider 的容器高度只有约 232dp** —— 也就是搜索栏那块页头的高度。注册表也印证：这个 provider（`«r0»:page-content`）里最靠下的 surface 就是 549–729，再往下什么都没有。
+
+所以真正的缺陷是：**tab bar 的 `GlassOverlay` 被最近的那个 `GlassMaterialProvider` 收走了，而那个 provider 只覆盖页头区域**。`bottom: 8` 于是在 232dp 高的容器里解析，bar 落到 y≈169dp，同时页面底部的 bar 失去了自己的外壳（所以底部只剩镜头和指示器，呈现为黑色糊块）。
+
+这一个原因同时解释了两个缺陷 —— 顶部空玻璃和底部糊块是同一件事。
 
 （临时 JS 探针已从源码移除；原生侧的注册表日志仍留在未提交的 provider 文件里，便于下一轮继续对照。）
 
