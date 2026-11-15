@@ -117,7 +117,7 @@ export const Surface = React.memo(function Surface({
                 positioning="inFlow"
                 sampling={sampling}
                 samplingSource={samplingSource}
-                contentPlacement="inFlow"
+                contentPlacement="aboveGlass"
                 style={[
                     {
                         width: '100%',

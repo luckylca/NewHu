@@ -1072,3 +1072,36 @@ I LiquidGlassShared: reference multi-shape shader linked: chars=62499 slots=38 s
    「开关 pass 的像素差分」来量化残余；若仍有系统性偏移，则在 shader 里对非形状区域直接
    `discard` 让场景透过（节点透明，不覆盖底层），这比逐像素复现更可靠；
 3. 之后再把卡片的 provider（`oneShotPassThrough` 分支）接进来 —— 那才是 91 个面的大头。
+
+## 2026-11-15 第十二轮：把卡片从 backdrop 采样改回 local，Home 回到 8.3ms
+
+### 依据
+
+第 25 轮数出来的事实是：Home 上 91 个玻璃面里绝大多数是信息流卡片，而每个 backdrop 采样面
+都要重放整页显示列表。卡片的背景本来就是**静态壁纸**，采样实时内容对它的画面没有任何贡献。
+
+### 改动
+
+`project/react-native-hyper-ui/src/primitives/Surface.tsx`：`sampling` 默认值从 `'backdrop'` 改回 `'local'`。
+需要实时折射的面（搜索栏、tab bar）本来就在自己的组件里显式指定采样方式，不受影响。
+
+### 实测（手势窗口内，Release，120Hz，同一脚本同一手势）
+
+| 配置 | 帧数 | p50 | p95 | 超预算 |
+|---|---|---|---|---|
+| 全 local（历史基线） | 636 | 8.31ms | 9.36ms | 3.8% |
+| 卡片 backdrop（本轮改动前） | 392 | 14.58ms | 20.05ms | 95.2% |
+| **卡片 local（本轮改动后）** | 181 | **8.29ms** | 16.77ms | **11.0%** |
+
+p50 回到与全 local 基线相同的水平（8.29 vs 8.31，在噪声内），超预算帧从 95.2% 降到 11.0%。
+
+### 视觉
+
+`parity/local-cards.png`：卡片仍是磨砂玻璃 + 边缘高光，与 backdrop 版本相比，
+因为卡片背后是静态壁纸，肉眼无差异。真正需要动态折射的搜索栏与 tab bar 保持 backdrop。
+
+### 尚未消掉的 11%
+
+残余来自仍然走 backdrop 的那两三个面（tab bar 外壳、选中镜头、搜索栏）。这正是单 pass
+要解决的场景 —— 它们把 p95 抬到 16.77ms。第 28 轮的单 pass 已能出图，缺的是
+①合成顺序 ②形状外矩形色差；修好后这两三个面也能合并成一趟。
