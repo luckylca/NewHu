@@ -453,9 +453,35 @@ top = containerHeight − bottomInset − GAP − height
 
 `presentation="inline"` 的 `GlassTabBar` 只有一处业务调用者：**`SegmentedControl`**。所以那块空玻璃是 Home 的**分段控件**，不是 tab bar 外壳。inline 宿主用的是 `position:'relative'`，跟着页面流排在搜索栏下方，所以 y 才会是 126/169dp —— 与 provider 高度、与 `bottom` 锚定都无关，第 14 轮的反推是错的。
 
-真正待查的是：**这个分段控件的外壳画出来了（还在折射背后的内容），但它自己的标签没画出来**。`SegmentedControl` 通过 `renderItem` 传入标签，而 `GlassTabBar` 里 `renderItem` 确实被读取（`renderVisual = renderItem ?? renderIcon ?? item.label`），所以问题在传给原生/门户的那条渲染路径上。
+**第 16 轮把它点名了：它根本不属于 Home。**
 
-底部黑色糊块是**另一个独立缺陷**，且与 `floating` tab bar 的外壳无关。
+在 inline 实例上打印 items 标签：
+
+```
+'[INLINETAB]', '普通模式|滑动模式|瀑布流'
+```
+
+这三个标签唯一出现在 `app/user.tsx:84` —— **User 页的显示模式分段控件**。Home 自己没有任何 `SegmentedControl`。
+
+所以这块空玻璃是 `PagerView` 里**保活的兄弟页面（User）的分段控件**，在 Home 显示时仍然画在了屏幕上。
+
+### 架构层面的根因
+
+这不是坐标算错，是**合成层级的作用域错了**：
+
+1. `RouteGlassCaptureScope` 用 `host.providerId + ':page-content'` 生成 provider id，**所有页面拿到的是同一个 id**，所以每个页面的 surface 都注册进同一个注册表；
+2. `GlassMaterialProvider` 只有一个 `GlassRouteOverlayLayer`，它在 provider 层把注册表里**所有** surface 都画出来，且画在页面内容之上；
+3. 于是"页面作用域的 surface"被"全局作用域的合成层"绘制 —— 隐藏页面的玻璃就压在了可见页面上。
+
+兄弟页面的**标签**之所以看不到，是因为标签属于隐藏页面自己的视图树（被裁掉/不可见），而玻璃面板是由全局合成层单独画的。这解释了"有玻璃、无内容"这个看起来矛盾的现象。
+
+这一条正对着目标里的"多层场景合成"：**合成层必须和 surface 的作用域同界**。
+
+### 修法方向
+
+引擎侧引入页面作用域：`GlassSurface` 在没有激活的 scope 里**不发布注册项**（保留布局、不绘制）。`RouteGlassCaptureScope` 增加 `active` 参数，页面用 expo-router 的聚焦状态传入；Home 已经知道自己的 `active`，可直接复用。
+
+底部黑色糊块仍是**另一个独立缺陷**，与本条无关。
 
 （临时 JS 探针已从源码移除；原生侧的注册表日志仍留在未提交的 provider 文件里，便于下一轮继续对照。）
 
