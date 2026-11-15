@@ -1400,3 +1400,15 @@ APK SHA-256 `84c074ebc68ebba87599dcf1145817bf703f6f11b6e8b4f4d4af41fc6a9a45f5`�
 
 探针（`?pass=2`）与路径日志都还在，但只在 `DEBUG_SHARED_PASS = true` 或显式开启探针时工作 ——
 诊断能力不删，代价不再默认付出。
+
+## 2026-11-15 第二十一轮：交接收口
+
+新增 `docs/engineering/liquid-glass-next/README.md` 作为交接入口 —— 只讲当前状态、设计决定、
+复现命令、已知缺陷与踩坑清单；`STATUS.md` 保持为实验日志，不再承担"现状说明"的职责。
+
+静态检查与测试（Release 构建前）：
+
+- `npm run typecheck`：通过
+- `npm run lint`：0 error，1 个历史遗留的 unused eslint-disable 警告
+- `npm test`：165 passed / 0 failed
+- `git diff --check`：干净
