@@ -677,3 +677,52 @@ I ActivityManager: Process com.anonymous.NewHu has died: fg TOP
 ### 本轮状态
 
 页面保持参考外观（`sampling="backdrop"`、参考材质参数、`contentPlacement="inFlow"`，因为 A/B 证明它不更差且不产生重影之外的额外成本），当前约 49fps，未达 120Hz 验收。
+
+## 2026-11-15 第三轮：基线对照与真正的机制
+
+### 必需但之前缺失的对照
+
+同一脚本、同设备、同动作，只在手势窗口内统计（此前把 idle 帧也算进去，系统静止降 60Hz 会伪造 p50≈16ms 的"失败"）：
+
+| 配置 | 手势窗口帧数 | p50 | p95 | 超 1.5×vsync |
+|---|---|---|---|---|
+| `sampling="local"`（无玻璃采样） | 636 | **8.31ms** | 9.36ms | **3.8%** |
+| 参考材质 + backdrop + aboveGlass | 304 | 15.98ms | 38.69ms | 99.0% |
+| 参考材质 + backdrop + inFlow | 315 | 17.31ms | 20.62ms | 98.4% |
+| 参考材质 + 收紧录制带 | 263 | 17.45ms | **23.68ms** | 97.7% |
+
+基线 `traversal` 是 **2.7ms/帧**，玻璃把它推到 **15.6ms/帧**：玻璃净成本约 **12.9ms**。
+
+### 收紧录制带没有用（重要负面结果）
+
+把 `calculateScrollCaptureBounds` 的 `margin` 128→64dp、`overscan` 384→96dp：
+
+- 录制切片 6.1ms → 5.3ms；
+- 但 p50 15.98 → 17.45ms，**没有改善**；
+- 唯一收益是 p95 38.69 → 23.68ms，长尾抖动明显收敛。
+
+原因在 `GlassViewRenderer.kt`：消费者不是采样一块纹理，而是
+
+```
+canvas.saveLayer(...)  →  drawRenderNode(providerNode)  →  shader/RenderEffect  →  restore
+```
+
+也就是**每个 surface 都把整棵 provider 渲染树重新画一遍**，再过自己的 RuntimeShader。裁掉录制带只是裁了目标画布，子树照样要遍历绘制 —— 成本随「页面规模 × glass 面数」增长，与玻璃覆盖面积无关。
+
+这也解释了上一轮那个稳定的 16 次/帧 `Consumer.onDraw`：16 个面就是 16 次全页重绘。
+
+### 结论：单 pass 不是优化选项，是唯一出路
+
+只要保持「每 surface 一次 saveLayer + drawRenderNode(整页)」的结构，页面上放任何数量的玻璃都不可能接近 120Hz。必须改成：
+
+1. 每帧把可见场景画进**一张**共享图层（分辨率可以低，玻璃本来就要模糊）；
+2. 一个全屏 RuntimeShader pass，在 shader 内按 uniform 数组遍历所有玻璃形状，
+   对每个像素判断它落在哪些形状内、按该形状的 SDF/深度/色散参数取样；
+3. 玻璃内容由 RN 正常绘制在最终合成之上。
+
+成本随之变成「场景一次 + 全屏一次」的固定值，与玻璃面数无关。
+
+### 本轮改动
+
+`calculateScrollCaptureBounds` 的 margin/overscan 收紧保留（p95 收益真实），其余参数维持参考外观。
+页面当前约 49–57fps，**120Hz 验收未通过**。
