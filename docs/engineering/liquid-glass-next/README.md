@@ -76,7 +76,11 @@ python3 scripts/visual/compare-reference.py --reference off.png --android on.png
 ## 已知缺陷与未验收项
 
 1. **单面场景重影**：`MIN_SHAPES=1` 时消费者自身内容被画两次。修好才能让搜索栏也进 pass。
-2. **六形状原生对照**：被 HyperOS `INSTALL_FAILED_USER_RESTRICTED` 挡住，未做。
+2. **六形状对照已跑通**（`scripts/visual/run-reference-parity-matrix.sh`）：六项 MAE 2.445–3.573、
+   SSIM 0.897–0.947，逐项落在固定基线内，脚本判定 PASS。注意这是"没有变差"，不是"像素等价"。
+   跑之前要满足三个条件：用 `pm install` 而不是 `adb install`；临时 `wm size/density reset`
+   到 1440x3200；`GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1`。夹具默认必须保持单形状
+   （第二个面只在 `?second=1` 时出现），否则与固定参考图不对等 —— 这个坑真实踩过。
 3. **物理手感**：全部为 ADB 合成手势，不代表真实触摸手感。
 4. **pass 不是性能优化**：在现有页面上没有可测收益，它的价值是把多个面合成一趟。
    不要把它记在任何性能收益名下。

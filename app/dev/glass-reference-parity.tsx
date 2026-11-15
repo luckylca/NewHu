@@ -24,12 +24,13 @@ type FixturePreset = keyof typeof PRESETS;
 
 export default function GlassReferenceParityFixture() {
     const theme = useTheme();
-    const { preset, highlight, profile, progress, pass } = useLocalSearchParams<{
+    const { preset, highlight, profile, progress, pass, second } = useLocalSearchParams<{
         preset?: string;
         highlight?: string;
         profile?: string;
         progress?: string;
         pass?: string;
+        second?: string;
     }>();
     const { width: windowWidth } = useWindowDimensions();
     const presetName = (preset && preset in PRESETS ? preset : 'capsule') as FixturePreset;
@@ -138,7 +139,11 @@ export default function GlassReferenceParityFixture() {
                                     style={{ width: '100%', height: '100%' }}
                                 />
                             </GlassSurface>
-                            <GlassSurface
+                            {/* Second surface is opt-in. The pinned WebGL references
+                                were captured with a single shape, so leaving this on
+                                makes every parity score meaningless - it did, until
+                                the drift was spotted. */}
+                            {second === '1' && <GlassSurface
                                 variant="surface"
                                 positioning="inFlow"
                                 sampling="backdrop"
@@ -151,7 +156,7 @@ export default function GlassReferenceParityFixture() {
                                 style={{ width, height: shape.height, borderRadius: shape.radius, marginTop: 24 }}
                             >
                                 <View style={{ width: '100%', height: '100%' }} />
-                            </GlassSurface>
+                            </GlassSurface>}
                         </ImageBackground>
                     </View>
                 </RouteGlassCaptureSource>

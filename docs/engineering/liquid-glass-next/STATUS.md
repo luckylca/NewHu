@@ -1493,3 +1493,38 @@ Home 上用同一构建、运行时开关做 A/B（`?pass=1` 对 `?pass=0`）：
 （≥3:1）临界值，截图目视清晰可读。
 
 没有动 `presentation` token，也没有改玻璃本身 —— 只让文字跟上它实际所在的表面。
+
+## 2026-11-15 第二十七轮：六形状原生对照跑通，并查明此前的 10 倍偏差是夹具漂移
+
+### 三个环境门槛，逐个解除
+
+1. **HyperOS 安装限制**：`adb install` 报 `INSTALL_FAILED_USER_RESTRICTED`，但设备端安装器可绕过 ——
+   `adb push app-release.apk /data/local/tmp/nh.apk && adb shell pm install -r -d /data/local/tmp/nh.apk`
+   返回 `Success`。此前把"六形状对照被系统挡住"记为环境阻塞是不准确的，只是用错了命令。
+2. **分辨率覆盖**：设备当前有 `wm size 1224x2912 / wm density 520` 的覆盖，而固定参考图与 ROI 是
+   1440x3200 坐标系。临时 `wm size reset && wm density reset`，跑完再恢复（脚本里用 trap 保证恢复）。
+3. **护眼模式**：`screen_paper_mode_enabled=1` 会让截图带系统色变换，采集脚本因此拒绝打分；
+   `GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1` 临时关闭并在结束时自动还原。
+
+### 真正的差异来源：夹具漂移
+
+首次跑通后玻璃 ROI MAE 22–29（固定基线 2.4–2.8），背景控制区 MAE 仅 0.039 —— 背景对得上，
+差异全在玻璃区域。原因是我自己在前几轮为了 A/B 给夹具加了**第二个**玻璃面，而固定 WebGL 参考图
+是**单个**形状。夹具因此不再与参考图对等，任何分数都没有意义。
+
+把第二个面改成显式参数（`?second=1`），默认回到钉住的单形状布局后重跑：
+
+| 形状 | MAE | 固定基线 MAE | SSIM | 固定基线 SSIM |
+|---|---|---|---|---|
+| small | 2.653 | 2.653 | 0.94585 | 0.945852 |
+| long | 2.789 | 2.789 | 0.93476 | 0.934760 |
+| circle | 2.445 | 2.445 | 0.94664 | 0.946650 |
+| rect | 2.758 | 2.758 | 0.93068 | 0.930690 |
+| dialog | 3.573 | 3.572 | 0.89678 | 0.896960 |
+| capsule | 2.652 | 2.653 | 0.93573 | 0.935830 |
+
+脚本输出 `PASS: six shapes did not regress against pinned baseline`。六项全部落在基线附近
+（差异 ≤0.001 MAE / ≤0.0002 SSIM），玻璃光学没有回归。
+
+注意这**不等于像素等价**：脚本自己打印了 `pixel parity NOT established`。这些 MAE 是当前实现
+与上游 WebGL 参考之间"已存在的既定差距"，本轮证明的是**没有再变差**。
