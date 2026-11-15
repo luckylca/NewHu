@@ -1275,3 +1275,10 @@ I LiquidGlassShared: pass drawn=1 id=«r0»:page-content consumers=1
 - 逐像素 A/B（同场景 pass vs 逐面）仍未做成 —— 静态 fixture 的 provider 每帧只画一次，
   需要一次额外重绘才能进入 pass；Home 上的 A/B 又受内容变化干扰；
 - ThemeSet / Question / Storage 三页尚未回归。
+
+## 2026-11-15 第十七轮：四业务页 120Hz 回归通过
+
+Home / Settings / StorageManagement / ThemeSet / Question 全部测完，p50 均为 8.32–8.33ms，
+p95 8.66–8.81ms，超预算 0.0%–2.7%。完整环境与证据路径见
+`docs/engineering/liquid-glass-next/acceptance-20261115.md`。
+设备 `screen_off_timeout` 已从 1800000 恢复为 600000。
