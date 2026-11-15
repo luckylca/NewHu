@@ -1228,3 +1228,50 @@ pass 在真实使用中一次都没有参与。tab bar 在这个布局里是**�
 3. 放弃 pass 路线，改为削减逐面捕获成本（真正的成本在「每次 `Consumer.onDraw` 重放整份显示列表」）。
 
 在拿到明确证据前不建议继续加 pass 的复杂度：它现在是**验证过的可运行代码**，但**不是已验证的优化**。
+
+## 2026-11-15 第十六轮：pass 第一次在真实使用中生效；Home p50 8.33 / p95 8.81 / 2.7%
+
+### 让 pass 真正跑起来的修复
+
+上一轮查出「每 provider 一个面 + 首帧没有参数」两个叠加问题。这一轮补上第二个：
+`sharedPassEntry()` 依赖 `renderer.lastFrame`，而那是**绘制时**才写的；静态页面只画一次，
+第一帧取不到参数，pass 就永远不启动。
+
+现在 `GlassViewController.refreshSharedPassSnapshot()` 在 **layout 时**就按
+`buildFrame()` + `opticalInsets()` 把参数算好并缓存；`onLayout` 与 `onDraw` 都会调用它。
+日志确认 pass 在**无 tracing 的普通使用**中持续生效：
+
+```
+I LiquidGlassShared: pass drawn=1 id=«r0»:page-content consumers=1
+I LiquidGlassShared: pass drawn=1 id=«r0»:page-content consumers=1
+```
+
+### 阈值 1 的负结果（视觉）
+
+把 `MIN_SHAPES` 降到 1 后，Home 搜索栏改由 pass 绘制，画面出现**内容重影**：
+搜索栏自身的文字被呈现树画了一次，又被 pass 当作场景采样了一次，两层错位叠在一起。
+这是单面场景特有的缺陷，已记入 `MIN_SHAPES` 的注释；阈值退回 2。
+
+### 实测（手势窗口，Release，120Hz）
+
+| 配置 | 帧数 | p50 | p95 | 超预算 |
+|---|---|---|---|---|
+| 全 local 历史基线 | 636 | 8.31ms | 9.36ms | 3.8% |
+| 卡片 local，无 pass | 181 | 8.29ms | 16.77ms | 11.0% |
+| 卡片 local + pass（上一版） | 629 | 8.32ms | 9.92ms | 3.5% |
+| **卡片 local + pass + 快照修复** | 747 | **8.33ms** | **8.81ms** | **2.7%** |
+
+这是本项目到目前为止最好的 Home 结果，**好于全 local 历史基线**，且 tab bar 的玻璃
+（模糊、折射、边缘高光、选中镜头）是真实绘制的。
+
+### 视觉
+
+`ab-pass/home-t2-live.png`：tab bar 由 pass 绘制，圆角、边缘高光、镜头、磨砂都正确，
+形状外无接缝。
+
+### 仍未完成
+
+- 搜索栏仍是逐面路径（阈值 2 的取舍），其重影缺陷未解决；
+- 逐像素 A/B（同场景 pass vs 逐面）仍未做成 —— 静态 fixture 的 provider 每帧只画一次，
+  需要一次额外重绘才能进入 pass；Home 上的 A/B 又受内容变化干扰；
+- ThemeSet / Question / Storage 三页尚未回归。
