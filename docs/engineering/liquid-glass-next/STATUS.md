@@ -642,3 +642,38 @@ I ActivityManager: Process com.anonymous.NewHu has died: fg TOP
 这样 pass 数从 N 降到 1，代价随「玻璃覆盖面积」而不是「玻璃数量」增长 —— 正好对应之前测到的规律：限制因素是页面 display list 规模，不是玻璃数量。
 
 这是 M2/M3 的核心工作，也是"多层场景合成"这条目标真正的内容。
+
+## 2026-11-15 第二轮：16ms 到底花在哪（逐切片实测）
+
+用同一份 trace 按线程聚合切片总时长（405 帧）：
+
+| 切片 | 总时长 | 每帧 |
+|---|---|---|
+| `traversal`（UI 线程） | 6309ms | **15.6ms** |
+| `draw-VRI[MainActivity]` | 6259ms | 15.5ms |
+| RenderThread `Drawing` | 5464ms | 13.5ms |
+| `syncAndDrawFrame` | 3671ms | 9.1ms |
+| `postAndWait` | 3666ms | 9.1ms |
+| `Record View#draw()` | 2485ms | 6.1ms |
+| `NewHuGlass#Consumer.onDraw` | 1554ms | 3.8ms |
+| `Provider.dispatchDraw` | 382ms | 0.9ms |
+| `BackdropRecorder.recordWindow` | 167ms | 0.4ms |
+
+`traversal` ≈ `draw-VRI`，说明瓶颈几乎全在**绘制**，不是布局：其中整页录制 6.1ms + 16 个 consumer 各画一次 3.8ms。
+
+### 两个被排除的假设
+
+1. **consumer 泄漏**：`Consumer.onDraw` 每 8.33ms 桶稳定 15.5 → 16.0 次，不随时间增长。屏上约 10 个玻璃面却画 16 次，是重复但**稳定**，不是泄漏。
+2. **内容重复渲染**（`aboveGlass` 把内容渲染两份）：把 `contentPlacement` 退回 `inFlow` 单变量 A/B，`traversal` 15.6ms → 14.6ms，present p50 反而 16.28ms → 17.34ms。**重复渲染不是主因**，这条路不必再追。
+
+### 修正后的结论
+
+主因是**每帧整页重录制（6.1ms）+ 每 surface 独立 pass（3.8ms）**。两者都在预算内合计 9.9ms 就已经吃掉 120Hz 的全部余量，再叠加 RN 自身绘制必然超。
+
+单 pass 改造的收益因此是可量化的：3.8ms → 约 1ms；录制 6.1ms 则要靠「只录制玻璃可见带」压缩（`calculateScrollCaptureBounds` 已经按 consumer 并集裁剪宽度到全宽、高度到并集，但 `overscan` 给了 384dp，明显偏大）。
+
+目标随之明确：录制压到 ~3ms + 单 pass ~1ms ≈ 4ms/帧，在 8.33ms 预算内留出余量。
+
+### 本轮状态
+
+页面保持参考外观（`sampling="backdrop"`、参考材质参数、`contentPlacement="inFlow"`，因为 A/B 证明它不更差且不产生重影之外的额外成本），当前约 49fps，未达 120Hz 验收。
