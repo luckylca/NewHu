@@ -1144,3 +1144,46 @@ p50 回到与全 local 基线相同的水平（8.29 vs 8.31，在噪声内），
 - 搜索栏所在的 provider 只有 1 个面，低于 `MIN_SHAPES=2`，仍走逐面路径；
 - 因此当前是「tab bar 用单 pass + 卡片 local + 搜索栏逐面」的混合状态，
   还不是全站单 pass。像素级 A/B（同参数逐面 vs pass）尚未做，下一步补。
+
+## 2026-11-15 第十四轮：A/B 开关做好，但 fixture 打不到 pass（负结果）
+
+### 做了什么
+
+把 `SharedGlassPass.ENABLED` 从 `const` 改成运行时可切换，并加了一条最小通路：
+
+- core：`SharedGlassPass.setEnabled()`；
+- 原生模块：`setSharedPassEnabled(enabled)`；
+- JS：`setSharedPassEnabled` 从包里导出；
+- fixture：`app/dev/glass-reference-parity.tsx` 读 `?pass=0|1`，同一个构建即可切换，
+  不必用两个 APK 做对比；为了让 pass 有两个形状可用，fixture 里加了第二个同参数胶囊。
+
+日志确认开关确实到达原生：
+
+```
+I LiquidGlassShared: shared pass enabled=true
+I LiquidGlassShared: shared pass enabled=false
+```
+
+### 负结果：fixture 无法驱动 pass
+
+给 provider 加了路径日志后，fixture 页面上：
+
+```
+I LiquidGlassPath: id=«r2» mode=static          consumers=0 pass=true
+I LiquidGlassPath: id=«r0» mode=live            consumers=0 pass=true
+I LiquidGlassPath: id=«r0»:page-content mode=oneShotPassThrough consumers=0 pass=true
+```
+
+三个 provider 的 **consumers 都是 0** —— fixture 的两个 `GlassSurface` 没有注册成 core provider 的
+consumer。原因是原生引擎在 provider **挂载时**就已决定，事后 `setGlassNativeEngine('core')` 不会迁移
+已经挂载的组件树。因此这个 fixture 上的 A/B 只能测到 legacy 路径，pass 一次都没参与。
+
+同一原因也解释了上一轮「pass-on / pass-off 两张图 MAE 0.062、SSIM 0.9995」看起来完美 ——
+那不是等价，是**根本没切换**。这类「没生效却像通过」的结果必须按无效证据处理。
+
+### 正确的做法（下一轮）
+
+A/B 夹具必须让 core provider **从一开始**就被挂载：在 `app/_layout.tsx` 里按参数（或在 fixture 的
+外层 module scope）先 pin 引擎再渲染树，或者直接复用 `GlassTabBar` 那套 `RouteGlassCaptureSource`
++ core provider 的结构，把两个确定性胶囊放进去。之后按同一帧、同一内容、同一 ROI 出
+MAE / SSIM，才算完成「逐像素 A/B」这条验收。

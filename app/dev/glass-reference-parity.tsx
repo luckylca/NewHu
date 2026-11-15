@@ -1,4 +1,4 @@
-import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
+import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
 import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -19,11 +19,12 @@ type FixturePreset = keyof typeof PRESETS;
 
 export default function GlassReferenceParityFixture() {
     const theme = useTheme();
-    const { preset, highlight, profile, progress } = useLocalSearchParams<{
+    const { preset, highlight, profile, progress, pass } = useLocalSearchParams<{
         preset?: string;
         highlight?: string;
         profile?: string;
         progress?: string;
+        pass?: string;
     }>();
     const { width: windowWidth } = useWindowDimensions();
     const presetName = (preset && preset in PRESETS ? preset : 'capsule') as FixturePreset;
@@ -39,6 +40,16 @@ export default function GlassReferenceParityFixture() {
     const [pressTargetActive, setPressTargetActive] = useState(false);
     const [pressCount, setPressCount] = useState(0);
     const pressMotion = useGlassPressMotion(width / 2, shape.height / 2);
+    useEffect(() => {
+        // One build, one scene, two paths: the toggle exists so the per-surface
+        // renderer and the shared pass can be compared on identical pixels.
+        if (pass === undefined) return;
+        // The shared pass lives in the core engine; the legacy Expo provider has its
+        // own drawing path, so pin the engine here or the comparison measures nothing.
+        setGlassNativeEngine('core');
+        setSharedPassEnabled(pass !== '0');
+    }, [pass]);
+
     useEffect(() => {
         pressMotion.progress.value = interactionProgress;
     }, [interactionProgress, pressMotion.progress]);
@@ -123,6 +134,17 @@ export default function GlassReferenceParityFixture() {
                                     }}
                                     style={{ width: '100%', height: '100%' }}
                                 />
+                            </GlassSurface>
+                            <GlassSurface
+                                variant="surface"
+                                positioning="inFlow"
+                                sampling="backdrop"
+                                samplingSource="routeScene"
+                                interactive={false}
+                                materialOverrides={tokens.materials.surface}
+                                style={{ width, height: shape.height, borderRadius: shape.radius, marginTop: 24 }}
+                            >
+                                <View style={{ width: '100%', height: '100%' }} />
                             </GlassSurface>
                         </ImageBackground>
                     </View>
