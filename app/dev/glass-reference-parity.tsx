@@ -1,4 +1,4 @@
-import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
+import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, setSharedPassProbe, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
 import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -50,6 +50,7 @@ export default function GlassReferenceParityFixture() {
         // renderer and the shared pass can be compared on identical pixels.
         if (pass === undefined) return;
         setSharedPassEnabled(pass !== '0');
+        setSharedPassProbe(pass === '2');
     }, [pass]);
 
     useEffect(() => {
