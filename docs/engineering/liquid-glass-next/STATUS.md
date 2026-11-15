@@ -993,3 +993,45 @@ AGSL 允许对 `uniform shader` 做**动态坐标取样**。所以把每面参�
 3. 在设备上确认 link 通过，再接到 provider，与逐面渲染器做同参数像素比对。
 
 生成器与校验代码已提交，`ENABLED=false`，不影响线上画面。
+
+## 2026-11-15 第十轮：参考光学多形状版本已通过设备 link，但参数通道精度不够
+
+### 结论先行
+
+`ReferenceParityMultiShapeShader` 生成的 AGSL **在设备上 link 成功**：
+
+```
+I LiquidGlassShared: reference multi-shape shader linked: chars=20323 slots=38 shapes=16
+```
+
+20KB 源码、38 个逐面 slot、16 个形状槽。参考光学确实能在一趟 pass 里对多个形状求值。
+
+### 走通的路
+
+1. 每个逐面 uniform 变成**可赋值的全局变量**（不是数组）；
+2. `shapeSample(fragCoord, shapeIndex)` 开头从参数纹理 `shapeParams.eval(float2(shape * SLOTS + slot + 0.5, 0.5))`
+   取出该形状的全部参数，写进这些全局变量；
+3. 辅助函数直接读全局变量，因此不需要传参、也没有动态索引；
+4. `ReferenceGlassUniforms` 负责把 `GlassFrame` + `GlassOpticalInsets` 按 **与 shader 声明同序**的
+   slot 打包成 `FloatArray`（38 个 slot，含 10 个 G2 控制点）。
+
+### 但参数纹理的精度不够
+
+`Bitmap.setPixels` 只能写 8 位整数通道，而参数里包含 `glassSize`（最大 2912px）、
+`glassRadius`、`refractionAmount` 这类**以像素为单位**的值。8 位打包直接把几何压碎。
+`RGBA_F16` 也不够：半精度在 2912 附近间距为 2px，同样会在半径/尺寸上产生可见偏差。
+
+### 因此下一轮改用「展开 + 独立 uniform」
+
+AGSL 禁止的是**动态索引**，不是数量。所以把 16 个形状槽**展开成 16 份代码**，
+每个槽用自己的一组独立 uniform（`glassRadius_0`、`glassRadius_1`…），全部是常量索引，
+不违反语言规则，也不需要纹理，**精度与原逐面渲染器完全一致**。
+
+代价是源码体积约 16×（≈320KB）与一次性编译时间；如果编译不可接受，就把槽数降到 4，
+用 4 趟 pass 覆盖 16 个面（仍是 4 次整页重放，而不是 91 次）。
+
+### 当前状态
+
+- `SharedGlassPass.ENABLED = false`，画面未受影响；
+- 纹理通道保留但精度不达标，不作为最终方案；
+- 逐面渲染器仍是唯一出图路径，参考像素指标（MAE 2.65 / SSIM 0.9358）未被触动。
