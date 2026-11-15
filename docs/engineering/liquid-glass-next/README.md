@@ -29,11 +29,13 @@ Home / Settings / StorageManagement / ThemeSet / Question 五页实测：
 
 | 页面 | p50 | p95 | 超预算 |
 |---|---|---|---|
-| Home | 8.33ms | 8.74ms | 2.1% |
-| Settings | 8.33ms | 8.74ms | 1.6% |
-| StorageManagement | 8.32ms | 8.72ms | 1.2% |
-| ThemeSet | 8.34ms | 8.76ms | 0.2% |
-| Question | 8.33ms | 8.66ms | 0.6% |
+| Home（三次中位） | 8.32ms | 9.62ms | 3.5% |
+| Settings | 8.32ms | 8.75ms | 1.3% |
+| StorageManagement | 8.33ms | 8.84ms | 2.7% |
+| ThemeSet | 8.32ms | 8.67ms | 0.1% |
+| Question | 8.33ms | 8.68ms | 1.0% |
+
+Home 单次 p95 在本会话观察到 8.74–10.94ms 的抖动，所以它至少跑三次取中位再报。
 
 单 pass 与逐面渲染的等价度（确定性夹具）：玻璃内 MAE **0.028 / 0.006**，SSIM **0.9997 / 0.9999**，
 形状外 MAE **0.0**。明细见 `acceptance-20261115.md`。

@@ -15,19 +15,22 @@
 指标定义：FrameTimeline 相邻 present 的 `ts` 差值（同一 App 手势窗口内），阈值 12.5ms
 （120Hz 的 8.33ms 含一档余量）。**必须过滤到手势窗口**：空闲帧会掉到 60Hz，把 p50 伪装成 16ms。
 
-## 结果（最终构建：单 pass 开启、无每帧日志）
+## 结果（最终构建：单 pass 开启、无每帧日志、顶栏内容位于玻璃之上）
+
+Home 按 AGENTS.md 的要求重复三次取中位数；其余页面单次。
 
 | 页面 | 帧数 | p50 | p95 | 超预算 | 证据目录 |
 |---|---|---|---|---|---|
-| Home | 663 | 8.33ms | 8.74ms | 2.1% | `.perf-runs/liquid-glass-next/parity/perf-quiet/` |
-| Settings | 609 | 8.33ms | 8.74ms | 1.6% | `.perf-runs/liquid-glass-next/final/settings/` |
-| StorageManagement | 732 | 8.32ms | 8.72ms | 1.2% | `.perf-runs/liquid-glass-next/final/storage-management/` |
-| ThemeSet | 638 | 8.34ms | 8.76ms | 0.2% | `.perf-runs/liquid-glass-next/final/themeSet/` |
-| Question | 795 | 8.33ms | 8.66ms | 0.6% | `.perf-runs/liquid-glass-next/final/question/` |
+| Home（三次中位） | 672–763 | 8.32ms | 9.62ms | 3.5% | `.perf-runs/liquid-glass-next/final2/home*` |
+| Settings | 754 | 8.32ms | 8.75ms | 1.3% | `.perf-runs/liquid-glass-next/final2/settings/` |
+| StorageManagement | 862 | 8.33ms | 8.84ms | 2.7% | `.perf-runs/liquid-glass-next/final2/storage-management/` |
+| ThemeSet | 682 | 8.32ms | 8.67ms | 0.1% | `.perf-runs/liquid-glass-next/final2/themeSet/` |
+| Question | 829 | 8.33ms | 8.68ms | 1.0% | `.perf-runs/liquid-glass-next/final2/question/` |
 
-APK SHA-256 `84c074ebc68ebba87599dcf1145817bf703f6f11b6e8b4f4d4af41fc6a9a45f5`。
-（早先一版表格是在 pass 尚未真正上屏的构建上测的，已作废；此表为 `ENABLED = true` 且
-第 19 轮玻璃语义修正之后的数字。）
+APK SHA-256 `728b4ff904d044f10c2c6e02e2b30f1b2c845985837f4530d817618503d101c0`。
+
+Home 三次分别为 p95 9.62 / 9.63 / 8.81ms，超预算 3.5% / 3.9% / 3.4%。它的抖动是稳定的现象：
+本会话里同配置的单次 p95 观察到 8.74–10.94ms，因此单次结果不足以支撑结论，报告一律用三次中位。
 
 所有页面 p50 都在 8.32–8.33ms，即稳定落在 120Hz 的显示周期上。
 
