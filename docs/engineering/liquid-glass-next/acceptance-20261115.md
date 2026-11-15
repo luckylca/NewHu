@@ -15,15 +15,19 @@
 指标定义：FrameTimeline 相邻 present 的 `ts` 差值（同一 App 手势窗口内），阈值 12.5ms
 （120Hz 的 8.33ms 含一档余量）。**必须过滤到手势窗口**：空闲帧会掉到 60Hz，把 p50 伪装成 16ms。
 
-## 结果
+## 结果（最终构建：单 pass 开启、无每帧日志）
 
 | 页面 | 帧数 | p50 | p95 | 超预算 | 证据目录 |
 |---|---|---|---|---|---|
-| Home | 747 | 8.33ms | 8.81ms | 2.7% | `.perf-runs/liquid-glass-next/parity/perf-snap-t2/` |
-| Settings | 715 | 8.33ms | 8.68ms | 0.8% | `.perf-runs/liquid-glass-next/regress/settings/` |
-| StorageManagement | 830 | 8.32ms | 8.71ms | 1.0% | `.perf-runs/liquid-glass-next/regress/storage-management/` |
-| ThemeSet | 603 | 8.33ms | 8.70ms | 0.0% | `.perf-runs/liquid-glass-next/regress/themeSet/` |
-| Question | 791 | 8.32ms | 8.66ms | 0.1% | `.perf-runs/liquid-glass-next/regress/question/` |
+| Home | 663 | 8.33ms | 8.74ms | 2.1% | `.perf-runs/liquid-glass-next/parity/perf-quiet/` |
+| Settings | 609 | 8.33ms | 8.74ms | 1.6% | `.perf-runs/liquid-glass-next/final/settings/` |
+| StorageManagement | 732 | 8.32ms | 8.72ms | 1.2% | `.perf-runs/liquid-glass-next/final/storage-management/` |
+| ThemeSet | 638 | 8.34ms | 8.76ms | 0.2% | `.perf-runs/liquid-glass-next/final/themeSet/` |
+| Question | 795 | 8.33ms | 8.66ms | 0.6% | `.perf-runs/liquid-glass-next/final/question/` |
+
+APK SHA-256 `84c074ebc68ebba87599dcf1145817bf703f6f11b6e8b4f4d4af41fc6a9a45f5`。
+（早先一版表格是在 pass 尚未真正上屏的构建上测的，已作废；此表为 `ENABLED = true` 且
+第 19 轮玻璃语义修正之后的数字。）
 
 所有页面 p50 都在 8.32–8.33ms，即稳定落在 120Hz 的显示周期上。
 
@@ -34,7 +38,8 @@ Question 使用真实题目 `id=19550517` 测量（脚本要求 `BENCHMARK_QUERY
 - 卡片：`sampling="local"`（背景是静态壁纸，实时采样对它无贡献，却是主要成本）；
 - 搜索栏：逐面渲染（单面场景的 pass 会把自身内容采样两次，出现重影，故 `MIN_SHAPES = 2`）；
 - tab bar：单 pass 合成（外壳 + 选中镜头）。
-- 参考光学（`referenceParity`）在所有路径上都是同一份 AGSL，没有近似替代。
+- 参考光学（`referenceParity`）在所有路径上都是同一份 AGSL，没有近似替代；
+- 每帧诊断日志已收进 `DEBUG_SHARED_PASS`，默认不产生开销（去掉后 Home p95 从 10.94ms 降到 8.74ms）。
 
 ## 视觉证据
 
