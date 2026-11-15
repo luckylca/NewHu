@@ -1663,3 +1663,38 @@ pass 正常，但底部导航栏（另一个 provider）连图标一起不见了
 
 结论：这个现象的原因还没找到，已排除的三条写在上面，避免下一轮重复。
 `PASS_FALLTHROUGH` 开关保留（默认 false），供继续排查。
+
+## 2026-11-15 第三十二轮：按压形变真正修通 —— 三处断点，缺一不可
+
+之前所有按压 A/B 在 0.25/0.5 都是逐字节相同、0.75/1.0 跳一个固定台阶（MAE≈14，两档相等）。
+这一轮逐层排掉，最后证明是**三个独立断点叠加**：
+
+1. **TS 层**：`GlassSurface` 同时传静态 `interactionProgress={opticalProgressValue ?? 0}` 和
+   `animatedProps.interactionProgress` —— Reanimated 里静态 prop 覆盖动画 prop，共享值永远输给 0。
+   改为有动画源时静态 prop 传 `undefined`。
+2. **Controller 层**：`interactionProgress` 在 `referenceInteractionProfile == 0` 的分支里只设值、
+   不标 `OPTICS_DIRTY`，单次进度更新不重绘。已改为也标脏。
+3. **渲染器层（根因）**：`INTERACTION_PROGRESS` 只在 **HeightField 分支**设置；reference-parity
+   分支只设 `TOGGLE_PRESS_PROGRESS`，新 uniform 声明了却从没被赋值（AGSL 对声明未设的 uniform 给 0，
+   不报错）。原生日志实锤：`model=REFERENCE_PARITY progress=0.5` 但参考着色器拿到的仍是 0。
+
+补上第三处后，夹具胶囊（`pass=0`）实测：
+
+| progress | MAE | 变化像素(>2) |
+|---|---|---|
+| 0.25 | 0.209 | 3.3% |
+| 0.5  | 0.444 | 4.7% |
+| 0.75 | 14.023 | 47.0% |
+| 1.0  | 13.990 | 47.0% |
+
+0.25/0.5 单调、幅度小、集中在边缘 —— 正是压扁（y −3.2%·p，x +1.8%·p）加折射增强（×(1+0.30p)）
+应有的样子。0.75 起的台阶是 controller 里既有的 `beginExternalButtonPress`（>0.5 阈值触发按钮
+按压效果），与连续形变叠加，属于既有语义，不动。
+
+静态回归：`press=0` 时新构建与旧构建胶囊 ROI **MAE 0.0 / max 0**（形变公式在 p=0 恒等），
+静态参考不受影响。
+
+### 教训（已写进 README 排查清单）
+
+"着色器收到值但画面不变"时，先查 uniform 是不是只在**另一个分支**被设置；AGSL 对
+"声明了但没 setFloatUniform"不会报错，静默为 0，比 shader 编译失败难查得多。
