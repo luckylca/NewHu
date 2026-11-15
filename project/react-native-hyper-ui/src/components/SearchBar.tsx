@@ -80,8 +80,11 @@ export const SearchBar = React.memo(function SearchBar({
     // placeholder came out onSurfaceContainerHigh (#A2A2A2) over a mid-grey lens -
     // about 1.6:1, unreadable on the Home header.
     const usesGlassMaterial = (theme.presentation.search.material === 'glass' || glassRenderMode === 'backdrop') && theme.glass.enabled;
-    const glassForeground = usesGlassMaterial ? theme.colors.onGlass : theme.colors.onSurfaceContainerHigh;
-    const glassForegroundSecondary = usesGlassMaterial ? theme.colors.onGlassSecondary : theme.colors.onSurfaceContainerHigh;
+    // Two different surfaces, two different foregrounds. onSurfaceContainerHigh (#A2A2A2)
+    // over the light control surface measured about 1.3:1 - legible in a thumbnail, not on
+    // a phone. onSurfaceContainer is the token meant for text on that surface.
+    const glassForeground = usesGlassMaterial ? theme.colors.onGlass : theme.colors.onSurfaceContainer;
+    const glassForegroundSecondary = usesGlassMaterial ? theme.colors.onGlassSecondary : theme.colors.onSurfaceVariantSummary;
     const resolvedPlaceholderTextColor = placeholderTextColor ?? inputProps?.placeholderTextColor ?? glassForegroundSecondary;
     const inputRef = useRef<TextInput>(null);
     const barPadding = horizontalPadding ?? theme.spacing.md;

@@ -1582,3 +1582,34 @@ ThemeSet 顶栏用 `samplingSource="routeScene"` 动态折射下方正文。用 
 
 因此"顶栏内容被拉伸/滞后 N%"这类结论**目前没有可信证据**，不下这个判断。
 要真正量化，需要二维模板匹配（排除折射边缘），或在原生侧直接打印采样源坐标与绘制坐标做对照。
+
+## 2026-11-15 第三十轮：pass 遮挡的因果链查清了（三段实验）
+
+### 实验一：抑制所有玻璃面 → 节点整块变绿
+
+在探针模式下让所有 `ExpoGlassSurfaceCoreView.onDraw` 直接返回，探针节点**整块**变绿，
+包括两个胶囊的位置。结论：pass 一直在画、画的是整个节点矩形，"形状内看不到玻璃"不是 pass 没画，
+而是**颜色逐面绘制盖在上面**。
+
+### 实验二：把消费者隐藏区间扩到覆盖 pass 绘制 → 逐字节不变
+
+`sharedPassHandled` 在整个 pass 绘制期间保持为 true，截图 sha 与之前完全相同。
+说明这条路径上隐藏标志**没有到达实际绘制的视图**（这些面由父级遍历绘制，或标志被别的 provider 清掉）。
+
+### 实验三：帧级抑制 + Choreographer 释放 → 仍然 0 个探针像素
+
+改成 `SharedGlassPass.SUPPRESS_SURFACES`（进程级）在 pass 成功后置位、下一帧开头由
+`Choreographer.postFrameCallback` 释放，仍然 0 像素。对比实验一（永久抑制）可见，差别只有**持续时间**：
+静态页面里 pass 只画一次，之后玻璃面 invalidate 重绘时 pass 不再重跑，于是最后一次绘制总是面。
+
+### 因此，下一步是明确的
+
+让 pass 在被覆盖的面重绘时**同步重跑**（消费者 invalidate → provider invalidate，pass 随之重画）。
+这就是"单面也能进 pass"缺的最后一环，而不是继续调隐藏标志。当前 `ENABLED = false`，
+`SUPPRESS_SURFACES`/`armFrameRelease()` 机制保留在代码里供下一步使用。
+
+### 附带修掉的一个默认态缺陷
+
+`SearchBar` 的对比度修复上一轮只覆盖了 `glassRenderMode === 'backdrop'`（页面 active 时），
+默认走 `control` 分支，占位文字仍是 `onSurfaceContainerHigh`（#A2A2A2），实测 **1.3:1**。
+改用该表面应有的 `onSurfaceContainer` / `onSurfaceVariantSummary` 后为 **3.01:1**，与玻璃分支一致。
