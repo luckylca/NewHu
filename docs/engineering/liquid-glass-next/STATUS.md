@@ -726,3 +726,42 @@ canvas.saveLayer(...)  →  drawRenderNode(providerNode)  →  shader/RenderEffe
 
 `calculateScrollCaptureBounds` 的 margin/overscan 收紧保留（p95 收益真实），其余参数维持参考外观。
 页面当前约 49–57fps，**120Hz 验收未通过**。
+
+## 2026-11-15 第四轮：单 pass 的可行性已被实测确认
+
+### 先纠正一个 API 事实
+
+`Paint.setRenderEffect` **在公开 SDK 里不存在**（android-36 的 `android.jar` 里只有
+`RenderNode.setRenderEffect`）。单 pass 必须由 RenderNode 承载 effect：把场景画进
+RenderNode，再 `node.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"))`，
+shader 通过 `content` 拿到节点自身内容。第一版按 `Paint` 写导致编译不过，是这个事实
+而不是模块 SDK 版本问题。
+
+### 原型与测量
+
+`android-core/.../core/SharedGlassPassPrototype.kt`：单个全屏 RenderNode + 一个全屏
+RuntimeShader（identity 数学，只为量化「一次全屏 pass」的价格）。在 provider 的
+pass-through 分支包住整屏绘制。
+
+| 配置 | 手势窗口帧数 | p50 | p95 | 超预算 |
+|---|---|---|---|---|
+| local（基线） | 636 | 8.31ms | 9.36ms | 3.8% |
+| 参考材质 + backdrop | 263 | 17.45ms | 23.68ms | 97.7% |
+| 参考材质 + backdrop + 额外一次全屏 pass | 303 | **15.20ms** | 24.57ms | 97.7% |
+
+多一次全屏 shader pass 的成本在噪声范围内（甚至测得更快）。
+
+**结论：代价不在 GPU 的全屏 pass，而在 CPU 侧每个面重放整页显示列表。**
+因此把「16 次整页重放」换成「1 次整页重放 + 1 次全屏 pass」在方向上是成立的，
+收益上限接近上一轮测到的 12.9ms 净成本里属于重放的那一部分。
+
+### 下一步（实现顺序）
+
+1. 多形状 AGSL：`uniform float4 shapes[N]`（rect）、`float4 params[N]`（radius / refractionHeight / refractionAmount / dispersion）、
+   `float4 style[N]`（surfaceColor + tintAlpha / highlightAlpha / highlightWidth / saturation）；
+   每个像素遍历形状，命中则按该形状 SDF + circleMap 取样 `content`；
+2. provider 改为「录制一次场景 → 一次全屏 pass 画完所有玻璃 → 内容正常绘制」，
+   并停用逐 consumer 的 `saveLayer + drawRenderNode(providerNode)`；
+3. 逐形状与现有单形状 shader 做同参数像素比对，保证不是"换了个近似"。
+
+原型默认关闭（`ENABLED = false`），避免在实现完成前白付带宽。
