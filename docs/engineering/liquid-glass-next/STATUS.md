@@ -492,7 +492,35 @@ top = containerHeight − bottomInset − GAP − height
 - 修复前：`(16,126)dp` 处一块 `344×55dp` 空玻璃，内部是背后内容被横向拉伸的重影 —— 见 `.perf-runs/liquid-glass-next/m0/fix-tabbarshell/after.png`；
 - 修复后：Home 画面干净，搜索栏 + 卡片正常，无浮空面板 —— 见 `.perf-runs/liquid-glass-next/m0/scope-fix/home3.png`。
 
-**User 页自身的视觉复验还没做**：ADB 合成点击落在 `y=2800` 会命中系统手势区直接回桌面，本轮没能切换过去。这是验收缺口，不是可以默认成立的事。
+### User 页验收发现的真实问题：进入该页会让 App 原生崩溃
+
+第 18 轮去补 User 页的视觉复验时，发现"点 tab 就回桌面"根本不是手势区误触 —— **是 App 崩了**：
+
+```
+F libc  : Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR) in tid (RenderThread)
+I Zygote: Process exited due to signal 11 (Segmentation fault)
+I ActivityManager: Process com.anonymous.NewHu has died: fg TOP
+```
+
+崩溃栈是 `RenderNode::prepareTreeImpl` ↔ `SkiaDisplayList::prepareListAndChildren` 之间**反复递归超过 70 层**，典型的 RenderNode 树深度递归爆栈（要么树极深，要么存在自引用）。
+
+**这个崩溃不是本轮作用域修复引入的**，用三次构建做了二分：
+
+| 变体 | 结果 |
+|---|---|
+| 作用域门控 + 渲染回退（完整修复） | 崩 |
+| 只保留注册门控，去掉渲染回退 | 崩 |
+| 作用域门控整个关掉（`value={true}`） | 崩 |
+
+三种都崩，所以是既有缺陷。之前的"点 tab 回桌面"现象一直被我当成手势误触，实际上是崩溃后 Launcher 顶上来了 —— 这也解释了第 17 轮那次莫名其妙的跳出。
+
+**当前状态**：Home 已修复（无空玻璃），但 User 页不可用。这是硬阻塞，优先级高于任何性能与像素验收。
+
+下一步方向：查 User 页的嵌套结构 —— 每层 `RouteGlassCaptureScope` / `GlassCaptureSourceView` 都会加一层 RenderNode，若页面内部又嵌套了 provider 或捕获源，深度会迅速累积；同时要排除捕获源把自己的子树录进去造成的自引用。
+
+### 剩余缺口
+
+- User 页视觉复验：被上述崩溃阻塞，未完成。
 
 底部黑色糊块仍是**另一个独立缺陷**，与本条无关。
 
