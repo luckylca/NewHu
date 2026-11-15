@@ -592,3 +592,53 @@ I ActivityManager: Process com.anonymous.NewHu has died: fg TOP
 3. 进入 M1：把光学实现从 `GlassViewRenderer` / Provider 中剥离成独立原生 demo，六形状。
 4. 补 FrameTimeline 滚动工况测量（A/C/D 对照）。
 5. 提交本轮已验证改动。
+
+## 2026-11-15：把业务页面切到参考参数后的真实代价
+
+此前 `referenceParity` 只在 `/dev/glass-reference-parity` 固定图上验证过（capsule 玻璃 ROI MAE 2.65、SSIM 0.936），业务页面走的是 `sampling="local"` 的本地材质 —— 所以**页面上的观感与参考根本不是一套光学**。本轮把业务卡片改成参考参数后，测得了代价。
+
+### 改动
+
+| 项 | 改前（业务卡片） | 改后（参考固定图参数） |
+|---|---|---|
+| `sampling` | `local` | `backdrop` |
+| `contentPlacement` | `inFlow` | `aboveGlass` |
+| `chromaticAberration` | 0 | **1**（参考的七采样色散） |
+| `tintAlpha` | 未设 | 0 |
+| `surfaceColor` | 主题灰 | 全透明 |
+| `accentTint` | 蓝灰叠加 | 移除 |
+| `opacity` | 0.9 | 1 |
+
+`inFlow` 那版有个必须记住的现象：卡片会**采样到自己的标题**，玻璃里出现重影文字。参考采样的是玻璃背后的场景，不包含元素自身；`aboveGlass` 让内容画在玻璃层之上，重影才消失。
+
+### 画面
+
+- 改前：`parity/backdrop-home.png` —— 灰板，边缘几乎无折射
+- 改后：`parity/card-parity-home.png` —— 亮边高光、色散边缘、玻璃质感与参考固定图同源
+
+### 性能（Release，9ea3b4d2，120Hz）
+
+`run-page-frame-timeline.sh home`，按连续帧最密的 10 秒窗口统计 present 间隔：
+
+| 配置 | p50 | p95 | 超 1.5×vsync |
+|---|---|---|---|
+| 本会话早前 local（记录在 STATUS） | 8.32ms | 14.15ms | 7.1% |
+| 参考参数 + backdrop + aboveGlass | **16.28ms** | 36.89ms | **99.3%** |
+
+8.5 秒内只有 415 帧，约合 **49fps**。
+
+也就是说：**当前每 surface 一次 RenderEffect 的渲染结构，撑不起参考外观**。这不是参数调优能解决的 —— 8 张卡片就是 8 次独立的全尺寸 shader pass，加上每帧的场景捕获。
+
+### 结论
+
+外观和性能在这里是对立的，而两者都是硬要求。出路只有一条：**合成结构**，不是继续调参。
+
+现在是 N 个 surface → N 个 RenderNode → N 次 shader pass。参考实现是一次全画布 pass 里对所有玻璃形状求值。要做到同样的外观还要 120Hz，必须改成：
+
+1. 每帧一次场景捕获（低分辨率也够，捕获成本与分辨率无关，之前已测：全分辨率 21.4ms、1/3 分辨率 23.0ms，是固定管线开销）；
+2. 一个覆盖全屏的 RuntimeShader pass，在 shader 内遍历所有玻璃形状（每形状的 SDF、深度、色散、高光参数作为 uniform 数组）；
+3. 玻璃内容仍由 RN 正常绘制在其上（`aboveGlass`）。
+
+这样 pass 数从 N 降到 1，代价随「玻璃覆盖面积」而不是「玻璃数量」增长 —— 正好对应之前测到的规律：限制因素是页面 display list 规模，不是玻璃数量。
+
+这是 M2/M3 的核心工作，也是"多层场景合成"这条目标真正的内容。
