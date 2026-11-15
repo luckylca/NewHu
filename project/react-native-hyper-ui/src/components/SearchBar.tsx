@@ -75,7 +75,11 @@ export const SearchBar = React.memo(function SearchBar({
     const theme = useTheme();
     const pressMotion = useGlassPressMotion();
     const c = theme.components.searchBar;
-    const usesGlassMaterial = theme.presentation.search.material === 'glass' && theme.glass.enabled;
+    // The presentation token says `solid`, but a bar sampling a backdrop is glass on
+    // screen, and its text has to be glass foreground. Taken from the token alone the
+    // placeholder came out onSurfaceContainerHigh (#A2A2A2) over a mid-grey lens -
+    // about 1.6:1, unreadable on the Home header.
+    const usesGlassMaterial = (theme.presentation.search.material === 'glass' || glassRenderMode === 'backdrop') && theme.glass.enabled;
     const glassForeground = usesGlassMaterial ? theme.colors.onGlass : theme.colors.onSurfaceContainerHigh;
     const glassForegroundSecondary = usesGlassMaterial ? theme.colors.onGlassSecondary : theme.colors.onSurfaceContainerHigh;
     const resolvedPlaceholderTextColor = placeholderTextColor ?? inputProps?.placeholderTextColor ?? glassForegroundSecondary;

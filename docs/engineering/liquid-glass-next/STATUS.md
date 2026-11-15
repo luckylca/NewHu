@@ -1481,3 +1481,15 @@ Home 上用同一构建、运行时开关做 A/B（`?pass=1` 对 `?pass=0`）：
 
 首页搜索栏的占位文字在亮玻璃上偏灰、可读性不足（与顶栏同类问题，但来自不同的组件）。
 这是**真实存在的**视觉缺陷，下一轮处理。
+
+## 2026-11-15 第二十六轮：首页搜索栏占位文字对比度
+
+`SearchBar` 用 `theme.presentation.search.material === 'glass'` 判断前景色，而该 token 是 `solid`，
+于是玻璃上的占位文字取到 `onSurfaceContainerHigh`（`#A2A2A2`）压在中灰镜面上 ——
+实测对比度约 **1.3:1**，基本读不出来。
+
+改为按**实际渲染模式**判断：`glassRenderMode === 'backdrop'` 也算玻璃。占位文字与放大镜图标
+改用 `onGlassSecondary`（`rgba(23,36,56,0.74)`），实测对比度 **2.99:1**，达到 WCAG AA 大字号
+（≥3:1）临界值，截图目视清晰可读。
+
+没有动 `presentation` token，也没有改玻璃本身 —— 只让文字跟上它实际所在的表面。
