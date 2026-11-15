@@ -1646,3 +1646,20 @@ pass 正常，但底部导航栏（另一个 provider）连图标一起不见了
 
 `ENABLED = false`（截图已确认底部导航恢复正常）。消费者驱动重跑、按视图抑制两套机制保留在代码里，
 下一个实验的起点就是"底部导航 provider 的 pass 为什么输出空"。
+
+### 第三十一轮补充：底部导航消失不是抑制造成的
+
+三个假设逐一排除，都没有改变结果：
+
+| 假设 | 实验 | 结果 |
+|---|---|---|
+| 全局抑制误伤 | 改为按视图 `PassSurfaceSuppression` | 导航仍消失 |
+| pass 节点没覆盖整条栏却抑制了它 | 加"仅当视图完全落在 `lastPassRect` 内才抑制" | 导航仍消失 |
+| `dispatchDraw` 提前 `return` 吃掉了兄弟节点 | `PASS_FALLTHROUGH = true`（pass 后再走正常绘制） | 导航仍消失 |
+
+同时日志给出反证：Home 上**只有一个 pass 运行**（`pass drawn=1 id=«r0»:page-content consumers=1`），
+被跳过的面也只有搜索栏（`skip id=«r0»:page-content reason=handled`）；导航栏根本不是任何 provider
+的 consumer，因此"被抑制"解释不了它。`dispatchPassThroughScreenTree` 也只是 `super.dispatchDraw`。
+
+结论：这个现象的原因还没找到，已排除的三条写在上面，避免下一轮重复。
+`PASS_FALLTHROUGH` 开关保留（默认 false），供继续排查。
