@@ -222,6 +222,43 @@ margin 修好之后再测：全开 18ms、只关外阴影 17ms、三个光效全
 
 **采样策略的现行结论**：backdrop 采样只在**小面积**表面上划算（tab 镜头、chip、FAB 这类），大卡片继续用 local 材质。这也是为什么夹具必须补一组"大卡片"尺寸再谈业务页接入。
 
+### 业务页 13.4% 的来源：场景复杂度，不是玻璃面积
+
+新加了 `dense` 轴：卡片尺寸固定 124dp（玻璃面积不变），只改每张卡内部的子视图数量。
+
+| 每卡子视图 | 帧数 | p50 | p95 | >12.5ms |
+|---|---|---|---|---|
+| 4 | 297 | 8.34 ms | 10.01 ms | 11（3.7%） |
+| 20 | 292 / 289 | 8.41 / 8.40 ms | 10.84 / 11.39 ms | 10 / 11（3.4–3.8%） |
+| 40 | 222 / 225 | **11.12 / 10.97 ms** | 15.09 / 14.05 ms | 24 / 25（**10.8–11.1%**） |
+
+两次重复一致：**20 个以内基本免费，40 个就翻过悬崖**，而且 p50 本身从 8.4ms 掉到 11ms —— 不是偶发长帧，是中位节奏塌了。
+
+这解释了 Settings 的 13.4%：设置页一张区块卡里的行数、开关、图标加起来远超 20 个子视图。
+
+### 成本模型（三轮数据合起来）
+
+```
+帧成本 ≈ 玻璃 Consumer 数量 × 场景显示列表规模
+```
+
+- 第 3 轮：可见张数翻倍、面积不变 → 38ms → 57ms（×1.5）
+- 第 4 轮：面积减半、张数不变 → 只省 4ms
+- 第 6 轮：场景子视图 ×10 → 越过悬崖
+- `sharedSource`（共享录制节点）零收益 —— 因为重放发生在**绘制期**，不是在录制期
+
+每个 Consumer 的 `drawRenderNode(providerNode)` 会把整棵路由显示列表重放一遍，6 个 Consumer 就是 6 遍。这与面积无关，所以缩减面积、共享录制都救不了。
+
+### 下一步的架构方向：每帧只捕获一次场景到纹理
+
+已在 SDK 上核实可用性（`android-36` / `android-36.1` 的 `android.jar`）：
+
+- `RuntimeShader.setInputBuffer(String, BitmapShader)` —— 可以给着色器显式绑纹理，不必依赖 `RenderEffect` 的隐式输入。
+- `HardwareRenderer.copyLayerInto` **不在公开 SDK 里**，所以走公开路径：`ImageReader(usage=GPU_SAMPLED_IMAGE)` → `Surface` → `HardwareRenderer.setSurface()` → `createRenderRequest().draw()` → `acquireLatestImage()` → `Bitmap.wrapHardwareBuffer()`。
+- 之后 `BitmapShader` 绑到 `content`，所有 Consumer 共用同一张纹理，各自只用自己的位移矩阵采样。
+
+这样每个显示帧只重放一次路由显示列表，而不是 N 次，模型里的第一个乘数被消掉。这条路径需要新增 `SharedSceneCapture`（捕获 + 缓冲管理 + 失效策略），并保留现有 `RenderNode` 路径作为设备能力不足时的回退。
+
 ## 尚未验证的假设
 
 1. ~~`themeBackdrop` 采样能否让卡片既保留真实折射又没有自采样~~ → **已验证**：糊影消失，p95 14ms。
@@ -240,8 +277,9 @@ margin 修好之后再测：全开 18ms、只关外阴影 17ms、三个光效全
 ## 下一步
 
 1. 剩余 margin 还能不能收：现在四边各 95px，其中折射项 73.5px 是主体，收它就是改光学，必须另找证据。
-2. Settings 那 13.4% 的其余成本来自哪里：需要一个把"页面内容复杂度"和"玻璃面积"分开的夹具轴（同样卡片尺寸、不同子视图数量）。
-3. 小面积表面（tab bar 镜头、chip）在业务页上的 backdrop 采样收益与视觉。
+2. ~~Settings 那 13.4% 的其余成本来自哪里~~ → **已定位**：场景子视图数量，阈值在 20–40 之间。
+3. `SharedSceneCapture` 能否在真机上稳定拿到 `HardwareBuffer` 且不产生每帧 CPU 拷贝。
+4. 小面积表面（tab bar 镜头、chip）在业务页上的 backdrop 采样收益与视觉。
 3. `contentPlacement="aboveGlass"` 在内容自适应高度卡片上的尺寸契约。
 2. `aboveGlass` 在**内容自适应高度**的卡片上不成立（子元素不再驱动高度），需要一条明确的尺寸契约。
 3. 可交互卡片（Switch / Slider）在 `box-none` 叠加层上的命中测试尚未验证。
