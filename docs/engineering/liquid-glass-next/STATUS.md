@@ -946,3 +946,50 @@ REFRACTION_HEIGHT、DISPERSION、SATURATION、TINT、SURFACE_COLOR、G2 点集�
 多形状着色器按 `uCount` 循环调用。这样**光学是同一份代码**，不存在"近似"，也就不需要重新调参。
 
 诊断日志已移除。
+
+## 2026-11-15 第九轮：AGSL 不支持 uniform 数组动态索引 —— 多形状方案必须换实现
+
+### 已经做到的
+
+`ReferenceParityMultiShapeShader`：从 `ReferenceParityGlassShader.SOURCE` **机械生成**多形状版本，
+不重写光学代码。做法是：把每个逐面 uniform 变成 `[16]` 数组，把 `main` 主体变成
+`shapeSample(fragCoord, shapeIndex)`，只有"把各形状结果合到场景上"是新写的代码。
+
+生成器需要正确处理变量遮蔽，这部分踩了四个坑，逐个修掉：
+
+1. `content` 重复声明 —— 声明区整体移除后重新生成；
+2. `applyColorControls` 的**形参**与 uniform 同名（`brightness`/`contrast`/`saturation`）被误数组化；
+3. `sampleToggleCombinedBackdrop` 的形参 `layerScale` 与 uniform 同名，导致整个函数被误判；
+4. `main` 里的**局部声明**遮蔽同名 uniform（`float2 layerScale = max(layerScale, ...)`），
+   而且遮蔽只应从声明处生效、初始化表达式仍读 uniform。
+
+最终规则：按「所在函数的形参集合 + 局部声明区间（名字本身 + 声明语句之后）」判断遮蔽；
+改名必须**单次遍历完成**，否则多轮替换会让记录的位置漂移。
+
+### 但撞上了硬限制
+
+生成结果在设备上 link 失败：
+
+```
+error: 173: index expression must be constant
+    float2 c0 = g2Point0[gShapeIndex];
+```
+
+**AGSL 要求 uniform 数组只能用常量表达式索引。** 用全局变量 `gShapeIndex` 或函数参数索引一律被拒。
+这不是写法问题，是语言限制。因此"每面 uniform 变数组 + 循环"这条路走不通。
+
+### 换实现：参数纹理
+
+AGSL 允许对 `uniform shader` 做**动态坐标取样**。所以把每面参数打包进一张小纹理
+（1×N 的 BitmapShader），shader 里 `params.eval(float2(slot * 8 + field, 0.0))` 取参数，
+动态"索引"就变成了动态"取样"，不违反常量索引要求。
+
+代价是每帧一次小纹理上传（几十个 float），相对 91 次整页重放可以忽略。
+
+### 下一步
+
+1. `SharedGlassShapeParams`：把 `GlassFrame` 的逐面标量打包成 `FloatArray`，布局固定；
+2. 生成器改为从参数纹理取值（`shapeParams.eval(...)`），不再用 uniform 数组；
+3. 在设备上确认 link 通过，再接到 provider，与逐面渲染器做同参数像素比对。
+
+生成器与校验代码已提交，`ENABLED=false`，不影响线上画面。
