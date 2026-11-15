@@ -1841,3 +1841,30 @@ Home 性能回归：手势窗 p50 8.32 / p95 8.68 / 0% miss —— 与基线持�
 阵发错位与速度**无**单调关系（低速也犯），疑似发生在窗口重录边界（录制 origin 跳变帧）。
 下一轮：把 `recordWindow` 的 origin/scrollY/bounds 与每帧补偿量一起打进时间序列日志，
 对错位帧做逐帧回放定位。
+
+## 2026-11-15 第三十六轮：滚动收尾不重录 —— 链路修复，但收尾态仍未恢复
+
+### 已修复并验证的部分
+
+1. **补偿戳顺序 bug**：我上一轮的全量录制打戳被同块里的 `resetScrollWindow()` 立刻清掉 ——
+   改为在 didRecord 尾部落戳；窗口录制不再占用全量戳；冻结快照不补偿。
+2. **settle 不重录**：滚动停止后协调器只刷新消费者，provider 不再绘制，惯性末段的窗口录制
+   被永久采样。修复：`GlassBackdropCoordinatorHost.hasWindowedRecordingOnly()` +
+   settle 时 `requestSourceRerecord(SOURCE_REVISION)`。日志链验证：
+   `full-record scrollY=0` → `settle: windowed recording held, requesting full re-record` →
+   `full-record scrollY=3698` —— 重录真实发生。
+
+### 验证中发现指标不可信（重要，避免后人重复）
+
+"栏内亮度剖面与整页相关求采样行"这个指标**在静止帧上就锁定到 1300–2000px 外**（此时栏内容
+肉眼完全正确）—— 毛玻璃剖面太平滑、卡片布局重复，相关峰不可信。加匹配模糊也无救。
+所有此前报告的 err 数值（含"pass 关也错 1900px"）应视为**指标假象**，不作数。
+可靠的只有：设备侧审计日志（origin/窗口/补偿量）和逐帧肉眼检查。
+
+### 仍未解决
+
+滚动停止后搜索栏玻璃体仍透明（描边在、文字在、内容锐利+色散透出）。settle 重录已发生
+（日志实证）但玻璃体未恢复。下一步切入点已收窄：检查 settle 重录后消费者拿到的
+`referenceBlurredSourceFor` 是否返回 null（回退到未模糊原始场景）、以及全量重录的内容是否为空。
+注意搜索栏材质本身 blurRadius=2dp、CA=0 —— 看到的色散色边不可能来自搜索栏自己的着色器，
+说明该区域的锐利+色边内容来自**页面本身**（栏体透明）。
