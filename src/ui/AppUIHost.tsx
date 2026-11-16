@@ -7,12 +7,12 @@ import type { AppMaterialScopeProps, AppUIProviderProps } from './types';
 /**
  * The single place the application mounts a component library.
  *
- * Two nodes, in this order:
+ * Three nodes, in this order:
  *
  *   AppUIHost                     picks one adapter for the resolved runtime
  *     └ Adapter.Provider            theme + motion scope for that library
- *       └ Adapter.MaterialScope     native scene recorder (glass) or a plain View
- *         └ UIProvider              publishes the runtime to business pages
+ *       └ UIProvider                publishes the runtime to business pages
+ *         └ Adapter.MaterialScope   native scene recorder (glass) or a plain View
  *           └ application routes
  *
  * The node types come from the adapter and are never written literally, so the
@@ -21,6 +21,11 @@ import type { AppMaterialScopeProps, AppUIProviderProps } from './types';
  * types and leaves every route subtree untouched — the "glass core must be fixed
  * before any Provider mounts" rule still holds, because the native recorder's
  * position and `providerId` are stable.
+ *
+ * `UIProvider` must sit *above* `MaterialScope`: the glass scope is handed the
+ * application's backdrop node, and that node reads the runtime (which wallpaper,
+ * which scrim) while rendering. Publishing the runtime below the scope left it
+ * unreachable and crashed the first frame after a cold start.
  */
 export function AppUIHost({
     runtime,
@@ -54,9 +59,9 @@ export function AppUIHost({
 
     return (
         <Provider {...providerProps}>
-            <MaterialScope {...scopeProps}>
-                <UIProvider value={runtime}>{children}</UIProvider>
-            </MaterialScope>
+            <UIProvider value={runtime}>
+                <MaterialScope {...scopeProps}>{children}</MaterialScope>
+            </UIProvider>
         </Provider>
     );
 }
