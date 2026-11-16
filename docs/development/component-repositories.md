@@ -145,7 +145,8 @@ Historical raw experiment captures, compressed archives, redundant Git bundles a
 
 ## Validation
 
-- Component unit tests run in their own repositories via `npm run components:check` from the app root. Each package also builds and packs on its own: `npm run build`, `npm test`, `npm pack`.
+- Component unit tests run in their own repositories via `npm run components:check` from the app root. Each package also builds and packs entirely on its own, in a clean checkout with only its own dependencies: `npm ci`, `npm run build`, `npm run typecheck`, `npm test`, `npm pack`.
+- Library typecheck covers library source only. Each `example/` demo is a separate project that consumes the packed tarball, with its own `tsconfig.json` and its own `npm run typecheck`. Folding the demo into the library config made a clean library typecheck fail on an unresolvable self-import, and it would have hidden the fact that the demo installs the library the way a real consumer does.
 - `npm run check` runs component checks, app typecheck/lint/unit tests and performance gates.
 - Device visual/performance changes need the existing real-device acceptance process. Repository migration itself does not claim a visual or performance improvement.
 

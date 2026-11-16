@@ -217,13 +217,23 @@ function Provider({ mode, reducedMotion, children, libraryTheme }: AppUIProvider
  */
 export function resolveTheme(name: AppThemeName, dark: boolean, hasBackdrop: boolean, blurLevel = 1): AppTheme {
     const theme = HyperUI.resolveHyperTheme(dark);
-    // The library palette already uses the application's role names; the
-    // backdrop roles are the only application-owned addition.
+    // A user wallpaper replaces the theme's opaque surfaces with its translucent
+    // backdrop palette. Resolve that first and take *every* role from it, then add
+    // the application's own aliases below.
+    //
+    // Copying from the unadjusted theme and then overwriting four surface fields
+    // left the rest of the palette describing surfaces that no longer exist — the
+    // page background was translucent while `surfaceVariant`, the `onSurface*`
+    // group and the disabled roles still assumed opaque backing. Those roles read
+    // correctly in isolation and wrong when layered over a wallpaper.
+    const presentedTheme = hasBackdrop ? HyperUI.applyBackdropPresentation(theme, true) : theme;
     const colors: AppThemeColors = {
-        ...theme.colors,
-        onBackdrop: theme.colors.onBackground,
-        onBackdropSecondary: theme.colors.onBackgroundVariant,
-        divider: theme.colors.dividerLine,
+        ...presentedTheme.colors,
+        // Application-owned aliases. The palettes call this role `dividerLine`
+        // and React Navigation wants `border`; both resolve to the same value.
+        onBackdrop: presentedTheme.colors.onBackground,
+        onBackdropSecondary: presentedTheme.colors.onBackgroundVariant,
+        divider: presentedTheme.colors.dividerLine,
     };
     const metrics: AppThemeMetrics = {
         topBarCollapsedHeight: theme.components.navigationBar.topBarCollapsedHeight,
@@ -231,15 +241,6 @@ export function resolveTheme(name: AppThemeName, dark: boolean, hasBackdrop: boo
         searchBarMinHeight: theme.components.searchBar.minHeight,
         componentRadius: theme.components.card.radius,
     };
-    // A user wallpaper replaces the opaque page surfaces with the theme's
-    // translucent backdrop palette, exactly as the library defines it.
-    const presentedTheme = hasBackdrop ? HyperUI.applyBackdropPresentation(theme, true) : theme;
-    if (hasBackdrop) {
-        colors.background = presentedTheme.colors.background;
-        colors.surface = presentedTheme.colors.surface;
-        colors.surfaceContainer = presentedTheme.colors.surfaceContainer;
-        colors.surfaceContainerHigh = presentedTheme.colors.surfaceContainerHigh;
-    }
     void blurLevel;
     const spacing: AppThemeSpacing = {
         none: theme.spacing.none,
