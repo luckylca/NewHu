@@ -31,7 +31,13 @@ for lib in react-native-liquid-glass react-native-hyper-ui; do
     git -c protocol.file.allow=always submodule update --init -- "$path"
     if ! git -C "$path" symbolic-ref -q HEAD >/dev/null &&
         [ "$(git -C "$path" rev-parse HEAD)" = "$(git -C "$path" rev-parse origin/main)" ]; then
-        git -C "$path" switch -c main --track origin/main
+        if git -C "$path" show-ref --verify --quiet refs/heads/main; then
+            if [ "$(git -C "$path" rev-parse main)" = "$pinned" ]; then
+                git -C "$path" switch main
+            fi
+        else
+            git -C "$path" switch -c main --track origin/main
+        fi
     fi
 done
 git submodule status
