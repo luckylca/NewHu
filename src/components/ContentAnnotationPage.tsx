@@ -221,8 +221,8 @@ export default function ContentAnnotationPage() {
         hasNote: Boolean(annotation.noteText),
     })), [annotations]);
 
-    const floatingTopInset = theme.presentation.topBar.mode === 'floating' && theme.presentation.topBar.contentUnderlay
-        ? insets.top + theme.components.navigationBar.topBarCollapsedHeight
+    const floatingTopInset = theme.layout.topBarFloating && theme.layout.contentUnderlay
+        ? insets.top + theme.metrics.topBarCollapsedHeight
         : 0;
     const selectionHtml = useMemo(() => {
         const descriptorJson = JSON.stringify(annotationDescriptors).replace(/</g, '\\u003c');

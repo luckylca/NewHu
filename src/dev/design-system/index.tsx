@@ -1,13 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ThemeProvider, liquidGlassDarkTheme, liquidGlassLightTheme, useTheme } from '@/src/ui/theme';
-import { MotionProvider } from '@/src/ui/motion';
 import {
     GlassAppearanceProvider,
     GlassMaterialProvider,
+    LiquidGlassThemeProvider,
+    MotionProvider,
     RouteGlassCaptureScope,
     RouteGlassCaptureSource,
+    liquidGlassDarkTheme,
+    liquidGlassLightTheme,
+    useTheme,
 } from '@newhu/react-native-liquid-glass';
 import type { GlassQuality } from '@newhu/react-native-liquid-glass';
 import { DesignSystemGallery } from './gallery';
@@ -94,7 +97,7 @@ export default function DesignSystemPreviewRoute() {
     );
 
     return (
-        <ThemeProvider value={previewTheme}>
+        <LiquidGlassThemeProvider value={previewTheme}>
             <GlassAppearanceProvider
                 tokens={referenceTokens}
                 dark={dark}
@@ -161,6 +164,6 @@ export default function DesignSystemPreviewRoute() {
                     </GlassMaterialProvider>
                 </MotionProvider>
             </GlassAppearanceProvider>
-        </ThemeProvider>
+        </LiquidGlassThemeProvider>
     );
 }

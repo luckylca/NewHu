@@ -2,9 +2,10 @@
 import { AppBackground } from '@/src/components/background/AppBackground';
 import { GlobalNotificationHost } from '@/src/components/GlobalNotificationHost';
 import { LaterReadFloatingBubble } from '@/src/components/LaterReadFloatingBubble';
-import { useAppTheme } from '@/src/hooks/useAppTheme';
-import { ThemeProvider as UiThemeProvider } from '@/src/ui/theme';
-import { MotionProvider } from '@/src/ui/motion';
+import { AppUIHost, useUIRuntimeValue } from '@/src/ui';
+import { getWallpaperBase } from '@/src/ui/theme';
+import { useReducedMotionPreference } from '@/src/ui/motion';
+import { navigationFonts } from '@/src/ui/navigationTheme';
 import { hasCurrentRequiredConsent, useConsentStore } from '@/src/stores/useConsentStore';
 import { useStoreHydrated } from '@/src/hooks/useStoreHydrated';
 import { ThemeProvider as NavigationThemeProvider, useIsFocused, useNavigation, useRoute } from '@react-navigation/native'; // React Navigation 的导航主题
@@ -15,13 +16,11 @@ import type { ReactNode } from 'react';
 import { AppState, Platform, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
 import { initializeDatabase } from '@/src/db/database';
 import { recoverRunningJobs } from '@/src/db/repositories/offlineCacheRepository';
 import { startNetworkMonitoring } from '@/src/services/networkService';
 import { syncOutbox } from '@/src/services/syncService';
 import { useNetworkStore } from '@/src/stores/useNetworkStore';
-import { useSettingStore } from '@/src/stores/useSettingStore';
 import { useUserStore } from '@/src/stores/useUserStore';
 import { recoverSyncingActions } from '@/src/db/repositories/outboxRepository';
 import { getApiInstance } from '@/src/api/ZhihuApi';
@@ -96,7 +95,11 @@ SplashScreen.setOptions({ duration: 180, fade: true });
 if (Platform.OS === 'android') setGlassRuntime({ engine: 'core' });
 
 export default function RootLayout() {
-	const uiTheme = useAppTheme();
+	// The runtime is resolved before the provider tree so the root itself can
+	// pick the appearance, the route base colour and the native engine.
+	const uiRuntime = useUIRuntimeValue();
+	const uiTheme = uiRuntime.theme;
+	const reducedMotion = useReducedMotionPreference();
 	React.useLayoutEffect(() => {
 		if (Platform.OS !== 'android') {
 			setGlassRuntime({ engine: uiTheme.name === 'liquidGlass' ? 'core' : 'legacy' });
@@ -108,15 +111,13 @@ export default function RootLayout() {
 	const cookies = useUserStore((state) => state.cookies);
 	const [databaseReady, setDatabaseReady] = React.useState(false);
 	const consent = useConsentStore();
-	const disableAnimations = useSettingStore((state) => state.disableAnimations);
-	const systemReducedMotion = useReducedMotion();
-	const reducedMotion = disableAnimations || systemReducedMotion;
 	const persistedConsentReady = consentHydrated && hasCurrentRequiredConsent(consent);
 	const consentReady = persistedConsentReady;
 	const splashHidden = React.useRef(false);
 	// Stack cards are route boundaries: keep them opaque while the route scene
-	// draws its own theme backdrop above this base color.
-	const routeBaseColor = uiTheme.dark ? uiTheme.wallpaper.base.dark : uiTheme.wallpaper.base.light;
+	// draws its own theme backdrop above this base color. The base colour is
+	// application presentation, so it does not come from a component library.
+	const routeBaseColor = getWallpaperBase(uiTheme.dark);
 	const renderRouteScene = React.useCallback(({ children }: { children: ReactNode }) => (
 		<RouteGlassScene>{children}</RouteGlassScene>
 	), []);
@@ -141,11 +142,19 @@ export default function RootLayout() {
 		});
 		return () => subscription.remove();
 	}, [cookies, databaseReady, networkStatus, userHydrated]);
-	// 自定义主题里已补齐 card/text/border/notification，可直接作为导航主题
+	// Navigation chrome reads the application's semantic roles, not a library's
+	// full token tree, so the stack looks the same under either family.
 	const navigationTheme = {
 		dark: uiTheme.dark,
-		colors: uiTheme.colors,
-		fonts: uiTheme.fonts,
+		colors: {
+			primary: uiTheme.colors.primary,
+			background: uiTheme.colors.background,
+			card: uiTheme.colors.surfaceContainer,
+			text: uiTheme.colors.onBackground,
+			border: uiTheme.colors.divider,
+			notification: uiTheme.colors.primary,
+		},
+		fonts: navigationFonts,
 	};
 
 	const handleRootLayout = React.useCallback(() => {
@@ -163,8 +172,7 @@ export default function RootLayout() {
 	return (
 		<GestureHandlerRootView style={{ flex: 1 }} onLayout={handleRootLayout}>
 			<SafeAreaProvider>
-				<UiThemeProvider value={uiTheme}>
-					<MotionProvider reduced={reducedMotion}>
+				<AppUIHost runtime={uiRuntime} reducedMotion={reducedMotion}>
 							<View style={{ flex: 1, backgroundColor: routeBaseColor }}>
 								<NavigationThemeProvider value={navigationTheme}>
 							<StatusBar
@@ -221,8 +229,7 @@ export default function RootLayout() {
 								</Stack>
 							</NavigationThemeProvider>
 							</View>
-					</MotionProvider>
-				</UiThemeProvider>
+				</AppUIHost>
 			</SafeAreaProvider>
 		</GestureHandlerRootView>
 	);

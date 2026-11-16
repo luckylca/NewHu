@@ -5,7 +5,7 @@ import ProgressIndicator from "@/src/components/ProgressIndicator";
 
 const LoadingView = ({ message = "正在加载…" }: { message?: string }) => {
     const theme = useTheme();
-    const pageBackground = theme.presentation.page.background === 'transparent'
+    const pageBackground = theme.layout.pageBackgroundTransparent
         ? 'transparent'
         : theme.colors.background;
 

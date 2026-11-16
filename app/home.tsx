@@ -1257,7 +1257,7 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
             onPress={() => router.push('/search')}
             glassRenderMode={active ? 'backdrop' : 'local'}
             inputProps={{ editable: false, showSoftInputOnFocus: false }}
-            style={{ height: theme.components.searchBar.minHeight }}
+            style={{ height: theme.metrics.searchBarMinHeight }}
         />
     );
 

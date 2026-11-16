@@ -1,5 +1,5 @@
-import { GlassMaterialProvider, GlassSurface } from '@newhu/react-native-liquid-glass';
-import type { GlassMaterialTokens } from '@newhu/react-native-liquid-glass';
+import { GlassMaterialProvider, GlassSurface, useLiquidGlassTheme } from '@newhu/react-native-liquid-glass';
+import type { GlassMaterialTokens, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { PageScaffold, PageScrollView, Slider, TopAppBar } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
@@ -87,7 +87,7 @@ function GlassLensDebugContent({
     initialDisplacementOnly,
     initialOptics,
 }: {
-    tokens: ReturnType<typeof useTheme>['glass'];
+    tokens: GlassTokens;
     initialDisplacementOnly: boolean;
     initialOptics: Partial<GlassMaterialTokens>;
 }) {
@@ -238,6 +238,7 @@ function GlassLensDebugContent({
 
 export default function GlassLensDebugScreen() {
     const theme = useTheme();
+    const glassTheme = useLiquidGlassTheme();
     const { displacementOnly: displacementOnlyParam, body, edge, depth } = useLocalSearchParams<{
         displacementOnly?: string;
         body?: string;
@@ -254,7 +255,7 @@ export default function GlassLensDebugScreen() {
             ...(Number.isFinite(parsedDepth) ? { refractionHeight: parsedDepth } : {}),
         };
     }, [body, depth, edge]);
-    const tokens = useMemo(() => ({ ...theme.glass, enabled: true, quality: 'high' as const }), [theme.glass]);
+    const tokens = useMemo(() => ({ ...glassTheme.glass, enabled: true, quality: 'high' as const }), [glassTheme.glass]);
     return (
         <GlassMaterialProvider tokens={tokens} dark={theme.dark}>
             <GlassLensDebugContent

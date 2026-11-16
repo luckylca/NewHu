@@ -22,12 +22,14 @@ import {
     RouteGlassCaptureSource,
     getLiquidGlassPerformanceStats,
     setLiquidGlassPerformanceTelemetryEnabled,
+    useLiquidGlassTheme,
 } from '@newhu/react-native-liquid-glass';
 import type { GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/src/ui/theme';
+
 
 type Variant = 'A' | 'B' | 'C' | 'D' | 'E';
 
@@ -42,6 +44,7 @@ function cardCopy(index: number) {
 
 export default function GlassNextIsolation() {
     const theme = useTheme();
+    const glassTheme = useLiquidGlassTheme();
     const params = useLocalSearchParams<{ exp?: string; cards?: string; autoscroll?: string; src?: string; t0?: string; t1?: string; layer?: string; w?: string; h?: string; shared?: string; shadow?: string; dense?: string; probe?: string; glassn?: string; rowtext?: string }>();
     const variant = (['A', 'B', 'C', 'D', 'E'] as const).includes((params.exp ?? '').toUpperCase() as Variant)
         ? (params.exp ?? 'C').toUpperCase() as Variant
@@ -93,7 +96,7 @@ export default function GlassNextIsolation() {
     const [report, setReport] = useState<string>('collecting…');
     const [phase, setPhase] = useState<string>('idle');
 
-    const tokens = useMemo<GlassTokens>(() => ({ ...theme.glass, enabled: true }), [theme.glass]);
+    const tokens = useMemo<GlassTokens>(() => ({ ...glassTheme.glass, enabled: true }), [glassTheme.glass]);
 
     const cardSampling = variant === 'B' ? 'local' : variant === 'C' || variant === 'D' ? 'backdrop' : undefined;
     const topBarGlass = variant === 'D' || variant === 'E';
@@ -121,7 +124,6 @@ export default function GlassNextIsolation() {
             sourceReuse: stats.sourceRenderNodeReuseCount,
             displayRefreshRate: stats.displayRefreshRate,
         };
-        // eslint-disable-next-line no-console
         console.log(`[GLASS_NEXT_ISO] ${JSON.stringify(line)}`);
         return line;
     }, []);

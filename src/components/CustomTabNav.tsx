@@ -1,7 +1,6 @@
-import { Icon, NavigationBar } from '@/src/ui';
+import { GlassTabBar, Icon, NavigationBar, useUIRuntime } from '@/src/ui';
 import type { IconName } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
-import { GLASS_TAB_BAR_CONTENT_INSET, GlassTabBar } from '@newhu/react-native-liquid-glass';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,8 +22,9 @@ interface customTabNavProps {
 export function useTabContentInset() {
     const theme = useTheme();
     const insets = useSafeAreaInsets();
-    return theme.presentation.bottomNavigation.floating
-        ? insets.bottom + GLASS_TAB_BAR_CONTENT_INSET
+    const adapter = useUIRuntime().adapter;
+    return theme.layout.bottomNavigationFloating
+        ? adapter.getBottomBarInset(insets.bottom)
         : 0;
 }
 
@@ -55,9 +55,9 @@ const CustomTabNav = ({ activeIndex, onIndexChange, onDoubleSelect, routes }: cu
         <Icon
             name={routes[index].icon as IconName}
             size={size}
-            color={selected && theme.presentation.bottomNavigation.selectedIconColor === 'primary' ? theme.colors.primary : theme.colors.onSurfaceContainer}
+            color={selected && theme.layout.selectedTabIconColor === 'primary' ? theme.colors.primary : theme.colors.onSurfaceContainer}
         />
-    ), [routes, theme.colors.onSurfaceContainer, theme.colors.primary, theme.presentation.bottomNavigation.selectedIconColor]);
+    ), [routes, theme.colors.onSurfaceContainer, theme.colors.primary, theme.layout.selectedTabIconColor]);
 
     useEffect(() => {
         const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -70,7 +70,7 @@ const CustomTabNav = ({ activeIndex, onIndexChange, onDoubleSelect, routes }: cu
 
     if (keyboardVisible) return null;
 
-    if (theme.presentation.bottomNavigation.style === 'glassTabBar') {
+    if (theme.layout.bottomNavigationStyle === 'glassTabBar') {
         return (
             <GlassTabBar
                 items={routes.map((route) => ({ label: route.title }))}

@@ -6,9 +6,9 @@ This migration preserves the current V1 app behavior and checkpoints the origina
 
 | Repository | Working directory | Responsibility |
 |---|---|---|
-| NewHu | `NewHu/` | Business routes, data, native app integration, app-level diagnostics |
-| Hyper UI | `NewHu/project/react-native-hyper-ui/` | Theme families, reusable UI and motion |
-| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | Optical engine, native bridge, independent native demo, reusable renderer tests |
+| NewHu | `NewHu/` | Business routes, data, native app integration, the UI adapter layer, app-level diagnostics |
+| Hyper UI | `NewHu/project/react-native-hyper-ui/` | `react-native-hyper-ui`: the HyperOS visual language, complete and standalone |
+| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | `@newhu/react-native-liquid-glass`: the Liquid Glass visual language — controls, theme, motion — plus the optical renderer |
 
 Each component is a real separate Git repository with its own .git/ directory inside its package directory. NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies. No extra local bare origin or duplicated working directory is needed.
 
@@ -23,7 +23,50 @@ npm ci
 npm run check
 ```
 
-NewHu postinstall applies the Glass-owned legacy patch stack and builds Glass before Hyper UI. Library code stays in src; lib output is generated and ignored. If editing a component source, rebuild with `npm run components:build`. Metro continues consuming the React Native source exports. The Expo plugin still links Android Core from the same path.
+NewHu postinstall applies the Glass-owned legacy patch stack and builds Glass before Hyper UI.
+
+## Dependency direction
+
+The two component packages are peers. Neither imports the other, and neither
+imports application code. NewHu is a **consumer only**: it selects one package at
+run time through `src/ui/` and implements no visual language itself.
+
+```
+NewHu ──> src/ui/ (adapter) ──┬──> react-native-hyper-ui
+                              └──> @newhu/react-native-liquid-glass
+```
+
+Rules that keep the graph acyclic:
+
+- `react-native-hyper-ui` must never depend on, import, or re-export
+  `@newhu/react-native-liquid-glass`, and vice versa. Each package's
+  `tests/independence.test.ts` enforces this by scanning its own source and
+  manifest.
+- There is no third shared framework package. Shared *pure* logic (a spring
+  equation, a floating-label state machine, a badge palette) is duplicated per
+  package by design; a shared package would recreate the coupling this
+  separation removes.
+- A future visual language (for example a real ColorOS) becomes a third
+  independent package plus one adapter file in `src/ui/adapters/`. It must not be
+  added to either existing package.
+
+`src/ui/` is the only application code allowed to know both packages:
+
+| File | Role |
+|---|---|
+| `src/ui/types.ts` | The application's own UI contract. No library types leak through it. |
+| `src/ui/registry.ts` | Family → adapter map, frozen at module scope. |
+| `src/ui/themeFamilies.ts` | Pure: which families exist, and how an unknown persisted value normalises. |
+| `src/ui/adapters/hyperos.tsx` | Maps the contract onto `react-native-hyper-ui`. |
+| `src/ui/adapters/liquidGlass.tsx` | Maps the contract onto the Liquid Glass package. |
+| `src/ui/AppUIHost.tsx` | Mounts exactly one adapter's provider + material scope. |
+| `src/ui/components.tsx`, `widgets.tsx` | Stable app-level entry points; read the active set from context. |
+| `src/ui/previewThemes.ts` | Theme-picker tokens for *all* families at once (the one screen that must draw several). |
+
+Business code imports from `@/src/ui` and nowhere else. It must not import a
+package name directly, and it must not reach into a package's `src/` directory.
+TypeScript `paths` aliases for the two packages were removed so that resolution
+goes through the real package entry points. Library code stays in src; lib output is generated and ignored. If editing a component source, rebuild with `npm run components:build`. Metro continues consuming the React Native source exports. The Expo plugin still links Android Core from the same path.
 
 ## Developing a component
 
@@ -58,7 +101,7 @@ Historical raw experiment captures, compressed archives, redundant Git bundles a
 
 ## Validation
 
-- Component unit tests run in their own repositories via `npm run components:check` from the app root.
+- Component unit tests run in their own repositories via `npm run components:check` from the app root. Each package also builds and packs on its own: `npm run build`, `npm test`, `npm pack`.
 - `npm run check` runs component checks, app typecheck/lint/unit tests and performance gates.
 - Device visual/performance changes need the existing real-device acceptance process. Repository migration itself does not claim a visual or performance improvement.
 
@@ -73,3 +116,35 @@ Historical raw experiment captures, compressed archives, redundant Git bundles a
 - The old full-application rebuild worktree was removed; its original branch remains. The redundant temporary migration archives, bundles and external bare repositories were subsequently deleted at the owner’s request. Component history is retained in each component .git/ directory.
 - A pre-existing duplicate JSX attribute in the reference fixture was removed (kept the conditional last value) to unblock application typecheck.
 - App native Release build and physical-device visual/performance tests were not rerun; this is an ownership and build-structure migration, not an optical implementation change.
+
+### Standalone-library acceptance (2026-11-17)
+
+The follow-up refactor split the two packages into complete, independent UI
+libraries and reduced NewHu to an adapter, which is what the acceptance above
+did not yet cover.
+
+- **ColorOS removed, not hidden.** The family is gone from the Hyper UI theme
+  tables, from the theme picker and from both packages. The settings store moved
+  to `version: 7`; the migration maps a stored `coloros` to `hyperos`, and
+  `normalizeThemeName` also coerces unknown values on hydrate, so a stale or
+  hand-edited record cannot reach the registry with no entry.
+  `tests/ui/themeMigration.test.ts` pins that behaviour.
+- **Hyper UI is HyperOS-only.** No glass material type, no glass branch, no
+  second theme family, no Liquid Glass dependency. Its theme has one
+  `HyperTheme`; glass-only props were deleted rather than disabled.
+- **Liquid Glass is a complete kit.** It owns its theme (palette, geometry and
+  the optical `GlassTokens` it previously imported), its controls, primitives,
+  motion and page templates, in addition to the native renderer.
+- **NewHu is a consumer.** `src/ui/` maps the application contract onto whichever
+  package is mounted. Business pages import `@/src/ui` only; the `paths` aliases
+  that let them resolve package *sources* were deleted, so resolution goes
+  through each package's declared entry points.
+- Both packages build, typecheck, test and `npm pack` on their own. Each tarball
+  was installed into an empty project and inspected: entry points, type
+  declarations and (for Liquid Glass) the native core, patches and the patch CLI
+  are all present, and neither tarball contains a reference to the other package.
+- `npm run check` passes: 16 Liquid Glass tests, 12 Hyper UI tests, 157 app
+  tests, 10 Python gates, TypeScript and ESLint clean.
+- Device verification was **not** possible: no Android device was attached
+  during this refactor. The Release build result and any visual or performance
+  claim must be read from the build log, not assumed.

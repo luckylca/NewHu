@@ -1,7 +1,8 @@
-import { BottomSheet, Button, Dialog, GlassSurface, ListRow, Text, TopAppBar, useTheme } from '@/src/ui';
+import { BottomSheet, Button, Dialog, ListRow, Text, TopAppBar, useTheme } from '@/src/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSettingStore } from '@/src/stores/useSettingStore';
 import {
+    GlassSurface,
     getLiquidGlassPerformanceStats,
     beginEffectiveScrollFpsSession,
     GlassTabBar,

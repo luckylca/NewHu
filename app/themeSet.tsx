@@ -1,9 +1,19 @@
 import { useSettingStore } from '@/src/stores/useSettingStore';
 import { notify } from '@/src/stores/useNotificationStore';
-import { Button, Card, Icon, ListRow, SegmentedControl, StaticSettingsPage, Switch, Text } from '@/src/ui';
-import { getWallpaperBlurRadius, resolveBackdropSource, resolveBaseTheme, type AppTheme, type ThemeName, type WallpaperBlurLevel, useTheme, wallpaperConfig } from '../project/react-native-hyper-ui/src/theme';
+import { Button, Card, Icon, ListRow, SegmentedControl, StaticSettingsPage, Switch, Text, THEME_CHOICES, TopAppBar, useUIRuntime } from '@/src/ui';
+import {
+    getWallpaperBase,
+    getWallpaperBlurRadius,
+    getWallpaperScrim,
+    useTheme,
+    wallpaperConfig,
+    type AppThemeName,
+    type WallpaperBlurLevel,
+} from '@/src/ui/theme';
+import { resolveBaseTheme, type ThemePreview } from '@/src/ui/previewThemes';
 import { GlassAppearanceProvider, GlassSurface } from '@newhu/react-native-liquid-glass';
-import { TopAppBar } from '../project/react-native-hyper-ui/src/components/TopAppBar';
+import type { GlassTokens } from '@newhu/react-native-liquid-glass';
+
 import {
     supportsNativeThemePreviewLiquidGlass,
     supportsNativeThemePreviewThumbnail,
@@ -34,7 +44,7 @@ const ThemeSetScreen = () => {
     const setWallpaperUri = useSettingStore((state) => state.setWallpaperUri);
     const wallpaperBlurLevel = useSettingStore((state) => state.wallpaperBlurLevel);
     const setWallpaperBlurLevel = useSettingStore((state) => state.setWallpaperBlurLevel);
-    const backdropSource = resolveBackdropSource(theme, Boolean(wallpaperUri));
+    const { backdrop: backdropSource } = useUIRuntime();
     const hasAmbientDefault = backdropSource === 'ambient';
     const currentBackgroundLabel = wallpaperUri
         ? '当前背景：自定义壁纸'
@@ -97,30 +107,20 @@ const ThemeSetScreen = () => {
                 <View style={styles.section}>
                     <Text type="title4" weight="medium" color={theme.colors.onBackground} style={styles.sectionHeading}>主题风格</Text>
                     <View style={styles.themeChoices}>
-                        <ThemeStyleCard
-                            name="hyperos"
-                            title="HyperOS"
-                            summary="轻快、清晰的系统表面"
-                            previewTheme={resolveBaseTheme('hyperos', theme.dark)}
-                            selected={themeName === 'hyperos'}
-                            onPress={() => setThemeName('hyperos')}
-                        />
-                        <ThemeStyleCard
-                            name="coloros"
-                            title="ColorOS"
-                            summary="ColorOS 兼容主题 · 当前继承 HyperOS 视觉"
-                            previewTheme={resolveBaseTheme('coloros', theme.dark)}
-                            selected={themeName === 'coloros'}
-                            onPress={() => setThemeName('coloros')}
-                        />
-                        <ThemeStyleCard
-                            name="liquidGlass"
-                            title="Liquid Glass"
-                            summary="折射、柔焦与边缘高光"
-                            previewTheme={resolveBaseTheme('liquidGlass', theme.dark)}
-                            selected={themeName === 'liquidGlass'}
-                            onPress={() => setThemeName('liquidGlass')}
-                        />
+                        {/* One card per registered theme family. ColorOS was
+                            removed in the standalone-library refactor; it is not
+                            hidden here, the family no longer exists. */}
+                        {THEME_CHOICES.map((choice) => (
+                            <ThemeStyleCard
+                                key={choice.name}
+                                name={choice.name}
+                                title={choice.title}
+                                summary={choice.summary}
+                                previewTheme={resolveBaseTheme(choice.name, theme.dark)}
+                                selected={themeName === choice.name}
+                                onPress={() => setThemeName(choice.name)}
+                            />
+                        ))}
                     </View>
                 </View>
             ),
@@ -159,7 +159,7 @@ const ThemeSetScreen = () => {
                             {currentBackgroundLabel}
                         </Text>
                         <View style={styles.wallpaperContent}>
-                            <View style={[styles.preview, { backgroundColor: theme.dark ? theme.wallpaper.base.dark : theme.wallpaper.base.light }]}>
+                            <View style={[styles.preview, { backgroundColor: getWallpaperBase(theme.dark) }]}>
                                 {wallpaperUri ? (
                                     <Image
                                         source={{ uri: wallpaperUri }}
@@ -178,12 +178,12 @@ const ThemeSetScreen = () => {
                                 {wallpaperUri ? (
                                     <View
                                         pointerEvents="none"
-                                        style={[StyleSheet.absoluteFill, { backgroundColor: theme.dark ? theme.wallpaper.scrim.dark : theme.wallpaper.scrim.light }]}
+                                        style={[StyleSheet.absoluteFill, { backgroundColor: getWallpaperScrim(theme.dark) }]}
                                     />
                                 ) : null}
                                 <Card feedback="none" contentStyle={styles.previewSample}>
-                                    <Text type="headline1" weight="medium" color={theme.presentation.content.cardMaterial === 'glass' ? theme.colors.onGlass : theme.colors.onSurfaceContainer}>壁纸预览</Text>
-                                    <Text type="body2" color={theme.presentation.content.cardMaterial === 'glass' ? theme.colors.onGlassSecondary : theme.colors.onSurfaceVariantSummary}>主题蒙层与卡片保持内容清晰</Text>
+                                    <Text type="headline1" weight="medium" color={theme.colors.onSurfaceContainer}>壁纸预览</Text>
+                                    <Text type="body2" color={theme.colors.onSurfaceVariantSummary}>主题蒙层与卡片保持内容清晰</Text>
                                 </Card>
                             </View>
 
@@ -273,43 +273,168 @@ function ThemeStyleCard({
     selected,
     onPress,
 }: {
-    name: ThemeName;
+    name: AppThemeName;
     title: string;
     summary: string;
-    previewTheme: AppTheme;
+    previewTheme: ThemePreview;
     selected: boolean;
     onPress: () => void;
 }) {
     const theme = previewTheme;
-    const glass = theme.presentation.topBar.material === 'glass' && theme.glass.enabled;
-    const previewBase = theme.dark ? theme.wallpaper.base.dark : theme.wallpaper.base.light;
-    const primaryText = glass ? theme.colors.onGlass : theme.colors.onSurface;
-    const secondaryText = glass ? theme.colors.onGlassSecondary : theme.colors.onSurfaceVariantSummary;
-    const glassPreviewMaterials = useMemo(() => ({
-        bar: resolvePreviewMaterial(theme, 'bar'),
-        card: resolvePreviewMaterial(theme, 'card'),
-        tabBar: resolvePreviewMaterial(theme, 'tabBar'),
-    }), [theme]);
+    if (!theme.glass) return <SolidThemeCard theme={theme} title={title} summary={summary} selected={selected} onPress={onPress} />;
 
     return (
-        <GlassAppearanceProvider tokens={theme.glass} dark={theme.dark}>
-            <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={onPress}
-                style={[
-                    styles.themeChoice,
-                    {
-                        borderColor: selected ? theme.colors.primary : theme.colors.outline,
-                        backgroundColor: theme.colors.surfaceContainer,
-                    },
-                ]}
-            >
-                <View style={[styles.themePreview, { backgroundColor: previewBase }]}>
-                    {!glass && supportsNativeThemePreviewThumbnail ? (
-                        <ThemePreviewThumbnail
-                            style={{ flex: 1 }}
-                            surfaceColor={theme.colors.surfaceContainer}
+        <GlassThemeCard
+            theme={theme}
+            glass={theme.glass}
+            title={title}
+            summary={summary}
+            selected={selected}
+            onPress={onPress}
+        />
+    );
+}
+
+/**
+ * Solid theme card.
+ *
+ * Used for a family with no optical materials. There is no glass provider to
+ * mount and no material tokens to supply, so this branch simply does not create
+ * one — the alternative, handing the glass provider a placeholder token set,
+ * would be a lie the renderer could act on.
+ */
+function SolidThemeCard({ theme, title, summary, selected, onPress }: {
+    theme: ThemePreview;
+    title: string;
+    summary: string;
+    selected: boolean;
+    onPress: () => void;
+}) {
+    return (
+        <ThemeCardChrome theme={theme} title={title} summary={summary} selected={selected} onPress={onPress}>
+            <SolidThemePreview theme={theme} />
+        </ThemeCardChrome>
+    );
+}
+
+/** Card chrome shared by both branches: frame, radio state, label block. */
+function ThemeCardChrome({ theme, title, summary, selected, onPress, children }: {
+    theme: ThemePreview;
+    title: string;
+    summary: string;
+    selected: boolean;
+    onPress: () => void;
+    children: React.ReactNode;
+}) {
+    return (
+        <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={onPress}
+            style={[
+                styles.themeChoice,
+                {
+                    borderColor: selected ? theme.colors.primary : theme.colors.outline,
+                    backgroundColor: theme.colors.surfaceContainer,
+                },
+            ]}
+        >
+            {children}
+            <View style={styles.themeChoiceText}>
+                <View style={{ flex: 1 }}>
+                    <Text type="headline2" weight="medium" color={theme.colors.onSurface}>{title}</Text>
+                    <Text type="footnote2" color={theme.colors.onSurfaceVariantSummary} numberOfLines={2}>{summary}</Text>
+                </View>
+                <View style={[styles.selectionMark, { backgroundColor: selected ? theme.colors.primary : 'transparent', borderColor: selected ? theme.colors.primary : theme.colors.outline }]}>
+                    {selected ? <Text type="footnote2" weight="bold" color={theme.colors.onPrimary}>✓</Text> : null}
+                </View>
+            </View>
+        </Pressable>
+    );
+}
+
+/** Opaque preview rows for a non-optical family. */
+function SolidThemePreview({ theme }: { theme: ThemePreview }) {
+    const primaryText = theme.colors.onSurface;
+    const secondaryText = theme.colors.onSurfaceVariantSummary;
+    return (
+        <View style={[styles.themePreview, { backgroundColor: theme.wallpaperBase }]}>
+            {supportsNativeThemePreviewThumbnail ? (
+                <ThemePreviewThumbnail
+                    style={{ flex: 1 }}
+                    surfaceColor={theme.colors.surfaceContainer}
+                    outlineColor={theme.colors.outline}
+                    primaryTextColor={primaryText}
+                    secondaryTextColor={secondaryText}
+                    dotColor={theme.colors.primary}
+                />
+            ) : (
+                <>
+                    <View style={[styles.previewHeader, { backgroundColor: theme.colors.surfaceContainer }]}>
+                        <View style={styles.previewLineRow}>
+                            <View style={[styles.previewDot, { backgroundColor: theme.colors.primary }]} />
+                            <View style={[styles.previewLine, { width: '45%', backgroundColor: primaryText }]} />
+                            <View style={[styles.previewLine, { width: '20%', backgroundColor: secondaryText }]} />
+                        </View>
+                    </View>
+                    <View style={styles.previewContent}>
+                        <View style={[styles.previewCard, { backgroundColor: theme.colors.surfaceContainer, borderColor: theme.colors.outline }]}>
+                            <View style={{ gap: 5 }}>
+                                <View style={[styles.previewLine, { width: '72%', backgroundColor: primaryText }]} />
+                                <View style={[styles.previewLine, { width: '48%', backgroundColor: secondaryText }]} />
+                            </View>
+                        </View>
+                    </View>
+                    <View style={[styles.previewBar, { backgroundColor: theme.colors.surfaceContainer, borderColor: theme.colors.outline }]}>
+                        <View style={styles.previewLineRow}>
+                            <View style={[styles.previewLine, { width: '40%', backgroundColor: primaryText }]} />
+                            <View style={[styles.previewLine, { width: '18%', backgroundColor: secondaryText }]} />
+                        </View>
+                    </View>
+                </>
+            )}
+        </View>
+    );
+}
+
+/**
+ * Optical theme card.
+ *
+ * The preview renders the family's real materials on the real backdrop, so what
+ * the picker shows is what the family paints. It takes a non-optional `glass`
+ * token set: this branch only exists when the family supplied one.
+ */
+function GlassThemeCard({ theme, glass, title, summary, selected, onPress }: {
+    theme: ThemePreview;
+    glass: GlassTokens;
+    title: string;
+    summary: string;
+    selected: boolean;
+    onPress: () => void;
+}) {
+    const primaryText = theme.colors.onGlass;
+    const secondaryText = theme.colors.onGlassSecondary;
+    const glassPreviewMaterials = useMemo(() => {
+        const withGlass = { ...theme, glass };
+        return {
+            bar: resolvePreviewMaterial(withGlass, 'bar'),
+            card: resolvePreviewMaterial(withGlass, 'card'),
+            tabBar: resolvePreviewMaterial(withGlass, 'tabBar'),
+        };
+    }, [theme, glass]);
+
+    return (
+        <GlassAppearanceProvider tokens={glass} dark={theme.dark}>
+            <ThemeCardChrome theme={theme} title={title} summary={summary} selected={selected} onPress={onPress}>
+                <View style={[styles.themePreview, { backgroundColor: theme.wallpaperBase }]}>
+                    {theme.defaultBackdrop === 'ambient' ? <DefaultAmbientBackdrop dark={theme.dark} /> : null}
+                    {supportsNativeThemePreviewLiquidGlass ? (
+                        <ThemePreviewLiquidGlass
+                            style={styles.previewGlassComposite}
+                            pointerEvents="none"
+                            barMaterial={glassPreviewMaterials.bar}
+                            cardMaterial={glassPreviewMaterials.card}
+                            tabBarMaterial={glassPreviewMaterials.tabBar}
                             outlineColor={theme.colors.outline}
                             primaryTextColor={primaryText}
                             secondaryTextColor={secondaryText}
@@ -317,102 +442,44 @@ function ThemeStyleCard({
                         />
                     ) : (
                         <>
-                            {theme.wallpaper.defaultBackdrop === 'ambient' ? <DefaultAmbientBackdrop dark={theme.dark} /> : null}
-
-                            {glass && supportsNativeThemePreviewLiquidGlass ? (
-                                <ThemePreviewLiquidGlass
-                                    style={styles.previewGlassComposite}
-                                    pointerEvents="none"
-                                    barMaterial={glassPreviewMaterials.bar}
-                                    cardMaterial={glassPreviewMaterials.card}
-                                    tabBarMaterial={glassPreviewMaterials.tabBar}
-                                    outlineColor={theme.colors.outline}
-                                    primaryTextColor={primaryText}
-                                    secondaryTextColor={secondaryText}
-                                    dotColor={theme.colors.primary}
-                                />
-                            ) : (
-                                <>
-
-                            {glass ? (
-                                <GlassSurface
-                                    variant="bar"
-                                    positioning="floating"
-                                    sampling="local"
-                                    style={[styles.previewHeader, { backgroundColor: 'transparent' }]}
-                                    contentStyle={styles.previewLineRow}
-                                >
-                                    <View style={[styles.previewDot, { backgroundColor: theme.colors.primary }]} />
-                                    <View style={[styles.previewLine, { width: '45%', backgroundColor: primaryText }]} />
-                                    <View style={[styles.previewLine, { width: '20%', backgroundColor: secondaryText }]} />
-                                </GlassSurface>
-                            ) : (
-                                <View style={[styles.previewHeader, { backgroundColor: theme.colors.surfaceContainer }]}>
-                                    <View style={styles.previewLineRow}>
-                                        <View style={[styles.previewDot, { backgroundColor: theme.colors.primary }]} />
-                                        <View style={[styles.previewLine, { width: '45%', backgroundColor: primaryText }]} />
-                                        <View style={[styles.previewLine, { width: '20%', backgroundColor: secondaryText }]} />
-                                    </View>
-                                </View>
-                            )}
-
+                            <GlassSurface
+                                variant="bar"
+                                positioning="floating"
+                                sampling="local"
+                                style={[styles.previewHeader, { backgroundColor: 'transparent' }]}
+                                contentStyle={styles.previewLineRow}
+                            >
+                                <View style={[styles.previewDot, { backgroundColor: theme.colors.primary }]} />
+                                <View style={[styles.previewLine, { width: '45%', backgroundColor: primaryText }]} />
+                                <View style={[styles.previewLine, { width: '20%', backgroundColor: secondaryText }]} />
+                            </GlassSurface>
                             <View style={styles.previewContent}>
-                                {glass ? (
-                                    <GlassSurface
-                                        variant="card"
-                                        positioning="inFlow"
-                                        sampling="local"
-                                        style={[styles.previewCard, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
-                                    >
-                                        <View style={{ gap: 5 }}>
-                                            <View style={[styles.previewLine, { width: '72%', backgroundColor: primaryText }]} />
-                                            <View style={[styles.previewLine, { width: '48%', backgroundColor: secondaryText }]} />
-                                        </View>
-                                    </GlassSurface>
-                                ) : (
-                                    <View style={[styles.previewCard, { backgroundColor: theme.colors.surfaceContainer, borderColor: theme.colors.outline }]}>
-                                        <View style={{ gap: 5 }}>
-                                            <View style={[styles.previewLine, { width: '72%', backgroundColor: primaryText }]} />
-                                            <View style={[styles.previewLine, { width: '48%', backgroundColor: secondaryText }]} />
-                                        </View>
-                                    </View>
-                                )}
-                            </View>
-
-                            {glass ? (
                                 <GlassSurface
-                                    variant="tabBar"
-                                    positioning="floating"
+                                    variant="card"
+                                    positioning="inFlow"
                                     sampling="local"
-                                    style={[styles.previewBar, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
-                                    contentStyle={styles.previewLineRow}
+                                    style={[styles.previewCard, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
                                 >
-                                    <View style={[styles.previewLine, { width: '40%', backgroundColor: primaryText }]} />
-                                    <View style={[styles.previewLine, { width: '18%', backgroundColor: secondaryText }]} />
-                                </GlassSurface>
-                            ) : (
-                                <View style={[styles.previewBar, { backgroundColor: theme.colors.surfaceContainer, borderColor: theme.colors.outline }]}>
-                                    <View style={styles.previewLineRow}>
-                                        <View style={[styles.previewLine, { width: '40%', backgroundColor: primaryText }]} />
-                                        <View style={[styles.previewLine, { width: '18%', backgroundColor: secondaryText }]} />
+                                    <View style={{ gap: 5 }}>
+                                        <View style={[styles.previewLine, { width: '72%', backgroundColor: primaryText }]} />
+                                        <View style={[styles.previewLine, { width: '48%', backgroundColor: secondaryText }]} />
                                     </View>
-                                </View>
-                            )}
-                                </>
-                            )}
+                                </GlassSurface>
+                            </View>
+                            <GlassSurface
+                                variant="tabBar"
+                                positioning="floating"
+                                sampling="local"
+                                style={[styles.previewBar, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
+                                contentStyle={styles.previewLineRow}
+                            >
+                                <View style={[styles.previewLine, { width: '40%', backgroundColor: primaryText }]} />
+                                <View style={[styles.previewLine, { width: '18%', backgroundColor: secondaryText }]} />
+                            </GlassSurface>
                         </>
                     )}
                 </View>
-                <View style={styles.themeChoiceText}>
-                    <View style={{ flex: 1 }}>
-                        <Text type="headline2" weight="medium" color={theme.colors.onSurface}>{title}</Text>
-                        <Text type="footnote2" color={theme.colors.onSurfaceVariantSummary} numberOfLines={2}>{summary}</Text>
-                    </View>
-                    <View style={[styles.selectionMark, { backgroundColor: selected ? theme.colors.primary : 'transparent', borderColor: selected ? theme.colors.primary : theme.colors.outline }]}>
-                        {selected ? <Text type="footnote2" weight="bold" color={theme.colors.onPrimary}>✓</Text> : null}
-                    </View>
-                </View>
-            </Pressable>
+            </ThemeCardChrome>
         </GlassAppearanceProvider>
     );
 }
@@ -428,7 +495,8 @@ function CardSectionTitle({ children }: { children: React.ReactNode }) {
 
 type PreviewGlassVariant = 'bar' | 'card' | 'tabBar';
 
-function resolvePreviewMaterial(theme: AppTheme, variant: PreviewGlassVariant) {
+function resolvePreviewMaterial(theme: ThemePreview, variant: PreviewGlassVariant) {
+    if (!theme.glass) return [];
     const material = theme.glass.materials[variant];
     const mode = theme.dark ? 'dark' : 'light';
     const colors = [

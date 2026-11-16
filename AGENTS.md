@@ -2,16 +2,19 @@
 
 > 本文件提炼 2026 年 9–10 月 Android Liquid Glass、Settings、ThemeSet、Home、Storage、Question 的性能实验。历史报告只是特定版本证据；结论必须与当前源码和设备重新核对。
 
-## 独立组件仓库边界（2026-11-16）
+## 独立组件仓库边界（2026-11-16，2026-11-17 更新为独立 npm 库）
 
 - NewHu 是应用仓库；`project/react-native-hyper-ui`、`project/react-native-liquid-glass` 是独立 Git Submodule，各自维护 main 和研发分支。先读 `docs/development/component-repositories.md`。
+- 两个子仓库现在是**完整且互相独立的 npm 组件库**：`react-native-hyper-ui` 只有 HyperOS 一种视觉语言；`@newhu/react-native-liquid-glass` 是完整的 Liquid Glass 组件库（控件、主题、动效）**加**原生渲染引擎。二者的关系是对等（peer），禁止任一方 import、re-export 或依赖另一方，也禁止再建第三方"共享框架"包来重新耦合；共享的纯逻辑按设计各自复制一份。各自 `tests/independence.test.ts` 会扫描源码与 manifest 强制这一点。
+- NewHu 只是消费者：`src/ui/`（`types.ts` 契约、`registry.ts`、`themeFamilies.ts`、`adapters/*`、`AppUIHost`）负责在两套库之间选择，业务代码只允许 import `@/src/ui`。禁止业务代码直接 import 包名或深入 `project/*/src`；`tsconfig` 里指向包源码的 `paths` 别名已删除，解析必须走真实包入口。
+- ColorOS 已彻底删除（不是隐藏、不是 `glass.enabled = false`）：设置库为 `version: 7`，迁移会把旧的 `coloros` 归一为 `hyperos`，hydrate 时也兜底未知值。未来的 ColorOS 必须是第三个独立包 + 一个 adapter 文件，不得塞回现有两个库。
 - 引擎修改在 Glass 子仓库提交，主题组件修改在 Hyper UI 子仓库提交；在子仓库独立提交后，NewHu 才提交 gitlink；当前无需本地 origin 或额外裸仓库，未来配置远程后再发布相应提交。禁止再次为组件实验创建完整 NewHu 副本。
 - V2 研发分支 `feature/renderer-v2` 暂停，不替换正式主分支；历史 V2 应用集成保存在原 NewHu Git 分支。新引擎开发应使用独立 Demo。
-- 初次检出执行 `bash scripts/init-components.sh`，然后 `npm ci`；组件构建输出由 postinstall 生成，不提交 lib 或 node_modules。测试 `npm run components:check` 与 `npm run check`。
+- 初次检出执行 `bash scripts/init-components.sh`，然后 `npm ci`；组件构建输出由 postinstall 生成，不提交 lib 或 node_modules。测试 `npm run components:check` 与 `npm run check`。两个包各自都必须能独立 `npm run typecheck`、`npm test`、`npm run build`、`npm pack`。
 
 ## 工程结构与不可破坏的功能
 
-- Expo / React Native：`app/` 路由，`src/` 业务，`project/react-native-hyper-ui/` 页面模板/主题组件，`project/react-native-liquid-glass/` Native Core 玻璃引擎。`modules/expo-theme-preview/`、`modules/expo-file-integrity/` 是实际引用的原生模块，不是实验废件。
+- Expo / React Native：`app/` 路由，`src/` 业务 + `src/ui/` 适配层，`project/react-native-hyper-ui/` HyperOS 组件库，`project/react-native-liquid-glass/` Liquid Glass 组件库与 Native Core 玻璃引擎。`modules/expo-theme-preview/`、`modules/expo-file-integrity/` 是实际引用的原生模块，不是实验废件。
 - 普通页面优先 `PageScaffold`、`SettingsPage`、`StaticSettingsPage`、`FeedPage`；不要给业务页面随意复制列表参数或 TopBar。其他细节见 `docs/development/page-runtime.md`。
 - Android 玻璃 Core 应在任何 Provider 挂载前固定，主题切换不应更换底层 Surface 组件树。ThemeSet 的 `TopAppBar` 仍需 `samplingSource="routeScene"`，动态折射下方正文；换成 `themeBackdrop` 虽能绕开一类卡顿，但不是视觉等价修复。
 - 不牺牲玻璃折射、模糊、色散、高光、材质、动态背景和动画，也不能为求分数直接限制刷新率。优化必须保留业务数据、设置和回退/取消操作。

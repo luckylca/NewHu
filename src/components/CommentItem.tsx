@@ -1,7 +1,7 @@
 import CommentText from '@/src/components/CommentText';
 import OfflineImage from '@/src/components/OfflineImage';
 import { EMOJI_URL_MAP } from '@/src/constants/emoji';
-import { Icon, Menu, Pressable, useSurfaceEnvironment } from '@/src/ui';
+import { Icon, Menu, Pressable, useSurfaceEnvironment, useUIRuntime } from '@/src/ui';
 import { PressIndication, Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { notify } from '@/src/stores/useNotificationStore';
@@ -12,7 +12,6 @@ import { getNetworkStatus } from '@/src/stores/useNetworkStore';
 import { commentMatchesContentAuthor, type CommentAuthorIdentity } from '@/src/utils/commentAuthor';
 import { useCommentInteractionHost } from '@/src/components/CommentInteractionHost';
 import { recordCommentRowMount, recordCommentRowRender, recordCommentRowUnmount } from '@/src/components/commentRenderDiagnostics';
-import { GlassSurface } from '@newhu/react-native-liquid-glass';
 import { useRecyclingState } from '@shopify/flash-list';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
@@ -71,14 +70,19 @@ function formatTime(timestamp: number) {
 export const CommentItem = memo(function CommentItem({ item, contentAuthor, onOpenReplies, onReply, onNavigateAway, style }: CommentItemProps) {
     recordCommentRowRender();
     const theme = useTheme();
+    const opticalCapability = useUIRuntime().optical;
+    const hasOpticalMaterial = Boolean(opticalCapability);
     const router = useRouter();
     const isContentAuthor = item.isAuthorFromApi === true
         ? item.isAuthor
         : item.isAuthor || commentMatchesContentAuthor(item, contentAuthor);
-    const glassCommentStyle = theme.presentation.content.groupMaterial === 'glass' && theme.glass.enabled;
+    // Optical material is a capability of the mounted family, not a property of
+    // this page: a comment renders as a glass panel under Liquid Glass and as a
+    // plain tinted surface under HyperOS, with the same layout either way.
+    const optical = hasOpticalMaterial ? opticalCapability : null;
     const surfaceEnvironment = useSurfaceEnvironment();
-    const embeddedInGlassOverlay = glassCommentStyle && surfaceEnvironment === 'glassOverlay';
-    const usesGlassMaterial = glassCommentStyle && !embeddedInGlassOverlay;
+    const embeddedInGlassOverlay = Boolean(optical) && surfaceEnvironment === 'glassOverlay';
+    const usesGlassMaterial = Boolean(optical) && !embeddedInGlassOverlay;
     const interactionHost = useCommentInteractionHost();
     const swipeableRef = useRef<Swipeable>(null);
     const pressed = useSharedValue(0);
@@ -163,7 +167,7 @@ export const CommentItem = memo(function CommentItem({ item, contentAuthor, onOp
 
     const commentContent = (
         <>
-            {glassCommentStyle && isContentAuthor ? (
+            {hasOpticalMaterial && isContentAuthor ? (
                 <View
                     pointerEvents="none"
                     style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.colors.primary, opacity: 0.08 }]}
@@ -257,33 +261,33 @@ export const CommentItem = memo(function CommentItem({ item, contentAuthor, onOp
                     marginBottom: 8,
                     borderRadius: theme.radius.component,
                     overflow: 'hidden',
-                    backgroundColor: glassCommentStyle
+                    backgroundColor: hasOpticalMaterial
                         ? 'transparent'
                         : isContentAuthor
                             ? theme.colors.primaryContainer
                             : theme.colors.secondaryContainer,
                     borderWidth: usesGlassMaterial ? 0 : embeddedInGlassOverlay ? StyleSheet.hairlineWidth : isContentAuthor ? 1 : 0,
-                    borderColor: isContentAuthor ? theme.colors.primary : glassCommentStyle ? theme.colors.dividerLine : 'transparent',
-                }, style, glassCommentStyle ? {
-                    backgroundColor: embeddedInGlassOverlay ? theme.glass.tint[theme.dark ? 'dark' : 'light'] : 'transparent',
+                    borderColor: isContentAuthor ? theme.colors.primary : hasOpticalMaterial ? theme.colors.dividerLine : 'transparent',
+                }, style, hasOpticalMaterial && embeddedInGlassOverlay && opticalCapability ? {
+                    backgroundColor: opticalCapability.tint(theme.dark),
                 } : undefined]}
             >
-                {usesGlassMaterial ? (
-                    <GlassSurface
+                {usesGlassMaterial && optical ? (
+                    <optical.Panel
                         variant="preferencePanel"
                         surfaceRole="recycledCard"
                         positioning="inFlow"
                         sampling="local"
                         style={{
                             width: '100%',
-                            borderRadius: theme.glass.materials.preferencePanel.radius,
+                            borderRadius: optical.panelRadius,
                             overflow: 'hidden',
                             borderWidth: isContentAuthor ? StyleSheet.hairlineWidth : 0,
                             borderColor: isContentAuthor ? theme.colors.primary : 'transparent',
                         }}
                     >
                         {commentContent}
-                    </GlassSurface>
+                    </optical.Panel>
                 ) : commentContent}
             </Pressable>
         </Swipeable>

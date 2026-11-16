@@ -1,4 +1,4 @@
-import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, setSharedPassProbe, useGlassPressMotion } from '@newhu/react-native-liquid-glass';
+import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, setSharedPassProbe, useGlassPressMotion, useLiquidGlassTheme } from '@newhu/react-native-liquid-glass';
 import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -24,6 +24,7 @@ type FixturePreset = keyof typeof PRESETS;
 
 export default function GlassReferenceParityFixture() {
     const theme = useTheme();
+    const glassTheme = useLiquidGlassTheme();
     const { preset, highlight, profile, progress, pass, second } = useLocalSearchParams<{
         preset?: string;
         highlight?: string;
@@ -58,14 +59,14 @@ export default function GlassReferenceParityFixture() {
         pressMotion.progress.value = interactionProgress;
     }, [interactionProgress, pressMotion.progress]);
     const tokens = useMemo<GlassTokens>(() => ({
-        ...theme.glass,
+        ...glassTheme.glass,
         enabled: true,
         quality: 'high',
         interaction: { enabled: true },
         materials: {
-            ...theme.glass.materials,
+            ...glassTheme.glass.materials,
             surface: {
-                ...theme.glass.materials.surface,
+                ...glassTheme.glass.materials.surface,
                 opticsModel: 'referenceParity',
                 referenceHighlightStyle: highlightStyle,
                 referenceInteractionProfile: interactionProfile,
@@ -91,7 +92,7 @@ export default function GlassReferenceParityFixture() {
                 shadowOffsetY: 4,
             },
         },
-    }), [highlightStyle, interactionProfile, shape.radius, theme.glass]);
+    }), [highlightStyle, interactionProfile, shape.radius, glassTheme.glass]);
 
     return (
         <GlassAppearanceProvider tokens={tokens} dark={theme.dark} reducedMotion={false}>

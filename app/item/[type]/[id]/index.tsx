@@ -902,7 +902,7 @@ export default function Item() {
     );
 
 
-    const topBarHeight = insets.top + theme.components.navigationBar.topBarCollapsedHeight;
+    const topBarHeight = insets.top + theme.metrics.topBarCollapsedHeight;
     const topBar = (
         <TopAppBar
             title={type === 'answer' ? '回答详情' : '文章详情'}

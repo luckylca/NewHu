@@ -2,12 +2,13 @@
 // 这里面放的是设置相关的信息，比如自动播放，快进倍速，选中的频道ID等
 import { createSecureZustandStorage } from '@/src/services/secureZustandStorage';
 import type { AiTextDetectionSensitivity } from '@/src/services/aiTextDetectorCore';
+import type { AppThemeName } from '@/src/ui/types';
+import { normalizeThemeName } from '@/src/ui/themeFamilies';
 import type { WallpaperBlurLevel } from '@/src/ui/theme/wallpaper';
-import type { ThemeName } from '@/src/ui/theme';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-function migrateWallpaperBlurLevel(saved: unknown, legacy: unknown): WallpaperBlurLevel {
+export function migrateWallpaperBlurLevel(saved: unknown, legacy: unknown): WallpaperBlurLevel {
     if (saved === 'off' || saved === 'low' || saved === 'medium' || saved === 'high') return saved;
     if (legacy === 0) return 'off';
     if (typeof legacy === 'number' && legacy <= 15) return 'low';
@@ -16,8 +17,8 @@ function migrateWallpaperBlurLevel(saved: unknown, legacy: unknown): WallpaperBl
 }
 
 interface SettingState {
-    themeName: ThemeName;
-    setThemeName: (themeName: ThemeName) => void;
+    themeName: AppThemeName;
+    setThemeName: (themeName: AppThemeName) => void;
     followSystemTheme: boolean;
     setFollowSystemTheme: (follow: boolean) => void;
     isDarkMode: boolean;
@@ -102,7 +103,7 @@ export const useSettingStore = create<SettingState>()(
         {
             name: 'setting-store',
             storage: createJSONStorage(() => createSecureZustandStorage('setting-store', 'cookie', 'newhu.zhihu.debug-cookie')),
-            version: 6,
+            version: 7,
             migrate: (persistedState) => {
                 const stored = (persistedState ?? {}) as Record<string, unknown>;
                 const wallpaperBlurLevel = migrateWallpaperBlurLevel(stored.wallpaperBlurLevel, stored.wallpaperBlur);
@@ -113,9 +114,11 @@ export const useSettingStore = create<SettingState>()(
                 delete migrated.useMonetText;
                 delete migrated.downloadDirectoryUri;
                 migrated.aiTextDetectionEnabled = stored.aiTextDetectionEnabled === true;
-                migrated.themeName = stored.themeName === 'liquidGlass' || stored.themeName === 'coloros'
-                    ? stored.themeName
-                    : 'hyperos';
+                // v7 removed the ColorOS family. An install that still has it
+                // falls back to HyperOS; anything else unknown does too, so a
+                // hand-edited or partially written record can never reach the
+                // theme registry with no entry.
+                migrated.themeName = normalizeThemeName(stored.themeName);
                 migrated.aiTextDetectionSensitivity =
                     stored.aiTextDetectionSensitivity === 'balanced' || stored.aiTextDetectionSensitivity === 'sensitive'
                         ? stored.aiTextDetectionSensitivity
@@ -123,6 +126,14 @@ export const useSettingStore = create<SettingState>()(
                 migrated.browseAndSaveOfflineEnabled = stored.browseAndSaveOfflineEnabled === true;
                 migrated.browseAndSaveWithImages = stored.browseAndSaveWithImages !== false;
                 return { ...migrated, wallpaperBlurLevel } as unknown as SettingState;
+            },
+            // Current-version records are not run through `migrate`, so an
+            // unsupported family written by hand or by a downgrade must be
+            // normalised on hydrate as well.
+            onRehydrateStorage: () => (state) => {
+                if (state && state.themeName !== 'hyperos' && state.themeName !== 'liquidGlass') {
+                    state.setThemeName('hyperos');
+                }
             },
             // 所有设置字段都是可序列化的，整体持久化即可
         }

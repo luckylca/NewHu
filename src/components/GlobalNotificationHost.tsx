@@ -19,7 +19,7 @@ export function GlobalNotificationHost() {
     return (
         <Snackbar
             visible={Boolean(current)}
-            message={current?.message}
+            message={current?.message ?? ''}
             actionLabel={current?.actionLabel}
             onAction={() => {
                 current?.onAction?.();
