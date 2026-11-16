@@ -50,6 +50,33 @@ Rules that keep the graph acyclic:
   independent package plus one adapter file in `src/ui/adapters/`. It must not be
   added to either existing package.
 
+### Mounting is registry-driven, and scope identity is stable
+
+Both hosts iterate `uiAdapters`, the registry's family list, instead of naming
+families: `AppUIHost` nests one provider per family and `AppBackground` nests one
+material scope per family, moving an `active` flag between them.
+
+That is a correctness requirement, not tidiness. React destroys any subtree whose
+element type changes at a position, so resolving `uiRegistry[family].Scope` at the
+route level changed the element type there and tore down the entire route — and
+rebuilt the native recorder — on every family switch. Measured with a temporary
+mount probe before the fix: `route-content unmount hyperos` immediately followed
+by `route-content mount liquidGlass`, four lines per switch. After the fix, zero
+remounts across six switches.
+
+An inactive scope publishes nothing and records nothing. Its cost is a
+passthrough component, and the window still has exactly one recorder. Consequence
+worth knowing: with HyperOS active, `dumpsys activity top` reports **zero**
+`ExpoGlassProviderCoreView` nodes, so there is no idle root-level recording.
+
+### Painting a backdrop is not recording one
+
+The two are separate concerns and conflating them caused a regression. Recording a
+scene for refraction is a Liquid Glass capability; painting the scene the user
+chose is an application concern. `ThemeBackdrop` used to be mounted only inside
+the glass adapter, so a user wallpaper was invisible under HyperOS. The HyperOS
+scope now paints the backdrop as a static layer and records nothing.
+
 `src/ui/` is the only application code allowed to know both packages:
 
 | File | Role |
