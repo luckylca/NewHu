@@ -54,7 +54,7 @@ V2 is paused, not promoted to production. Its original package identifiers and l
 
 ## Historical data
 
-Raw experiment captures were removed during the 2026-11-16 cleanup. Compact reports/source/patches were retained in .perf-runs/retained-20261116.tar.gz; the former rebuild worktree archive and local Android setup are preserved separately under .perf-runs/ (ignored). The fixed reference checkout can be reconstructed from the pinned commit described in Glass THIRD_PARTY_NOTICES.md.
+Historical raw experiment captures, compressed archives, redundant Git bundles and the former rebuild working directory have been removed. Keep only useful conclusions in tracked engineering documentation and source changes in the existing Git histories. The fixed reference checkout can be reconstructed from the pinned commit described in Glass THIRD_PARTY_NOTICES.md. Do not accumulate backup directories or experiment archives for paused work.
 
 ## Validation
 
@@ -70,6 +70,6 @@ Raw experiment captures were removed during the 2026-11-16 cleanup. Compact repo
 - A fresh superproject checkout initialized the two pinned local submodules successfully. App imports resolve to the actual local component directories.
 - A clean standalone Glass clone under /tmp built :liquidglass-core:assembleDebug and :app:assembleDebug without NewHu or RN dependencies (2.8 MB APK). The temporary clone/build was removed.
 - Expo Android autolinking resolved the extracted native module. Android JS export bundled 2,884 modules successfully. Temporary export was removed.
-- The old full-application rebuild worktree was removed after archiving its ignored local config/data and verifying both extracted Git history bundles. Its original branch remains.
+- The old full-application rebuild worktree was removed; its original branch remains. The redundant temporary migration archives and bundles were subsequently deleted at the owner’s request.
 - A pre-existing duplicate JSX attribute in the reference fixture was removed (kept the conditional last value) to unblock application typecheck.
 - App native Release build and physical-device visual/performance tests were not rerun; this is an ownership and build-structure migration, not an optical implementation change.
