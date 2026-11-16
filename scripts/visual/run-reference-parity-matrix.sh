@@ -24,7 +24,25 @@ done
 export PATH="${HOME}/Library/Android/sdk/platform-tools:$PATH"
 BASE="$ROOT/.perf-runs/liquid-glass-reference-parity/fixed-input/shape-matrix"
 SOURCE="$ROOT/assets/images/liquid-glass-reference-fixture.png"
+ADB_BIN="${HOME}/Library/Android/sdk/platform-tools/adb"
 cd "$ROOT"
+# Keep user's Xiaomi Eye Comfort setting intact by default. For an explicit
+# pinned-colour capture, opt in to temporarily neutralizing it and restore it
+# even if capture fails. This is a display transform, not a glass-optics defect.
+previous_eye_mode="$("$ADB_BIN" -s "$SERIAL" shell settings get system screen_paper_mode_enabled | tr -d '\r')"
+if [[ "$previous_eye_mode" == "1" ]]; then
+  if [[ "${GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE:-0}" != "1" ]]; then
+    echo "Display colour transform is active: set GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1 for a temporarily neutralized capture (setting automatically restored)." >&2
+    exit 4
+  fi
+  restore_eye_mode() {
+    "$ADB_BIN" -s "$SERIAL" shell settings put system screen_paper_mode_enabled "$previous_eye_mode"
+    printf 'Restored system Eye Comfort mode to %s\n' "$previous_eye_mode"
+  }
+  trap restore_eye_mode EXIT
+  "$ADB_BIN" -s "$SERIAL" shell settings put system screen_paper_mode_enabled 0
+  sleep 3
+fi
 python3 scripts/visual/capture-reference-parity-android.py \
   --serial "$SERIAL" --output-dir "$DEST" "$@"
 # The reference images use the pinned upstream SHA recorded in

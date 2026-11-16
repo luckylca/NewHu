@@ -103,6 +103,20 @@ def main() -> None:
             f"Release APK mismatch: local={local_apk_hash}, installed base.apk={installed_hash}"
         )
 
+    # Xiaomi HyperOS applies its Eye Comfort transform to screencap RGB.
+    # Pinned browser references were captured without this system-wide
+    # transform; reject rather than score a completely different colour space.
+    # The matrix wrapper has an explicit opt-in to disable it temporarily
+    # and restore the original user setting via a shell EXIT trap.
+    eye_mode = adb("shell", "settings", "get", "system", "screen_paper_mode_enabled").decode().strip()
+    if eye_mode == "1":
+        raise SystemExit(
+            "System Eye Comfort mode is enabled (screen_paper_mode_enabled=1): "
+            "fixed WebGL colour comparison is invalid. Use "
+            "GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1 with run-reference-parity-matrix.sh "
+            "for automatic temporary neutralization and restoration."
+        )
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
     backdrop = load_srgb(args.source_backdrop)
     if backdrop.size != (1440, 840):

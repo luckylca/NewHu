@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import {
     Button,
     FlightIcon,
@@ -34,9 +35,10 @@ export interface ReferenceStageProps {
     chrome: boolean;
 }
 
-function StageCard({ children, tone = 'light', style }: { children: React.ReactNode; tone?: 'light' | 'dark' | 'clear'; style?: object }) {
+function StageCard({ children, tone = 'light', style, onLayout }: { children: React.ReactNode; tone?: 'light' | 'dark' | 'clear'; style?: object; onLayout?: (event: LayoutChangeEvent) => void }) {
     return (
         <View
+            onLayout={onLayout}
             style={[
                 {
                     borderRadius: 24,
@@ -55,6 +57,44 @@ function Row({ children, gap = 12 }: { children: React.ReactNode; gap?: number }
     return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap }}>{children}</View>;
 }
 
+function DialogReferenceAction({
+    label,
+    fill,
+    color,
+    onPress,
+}: {
+    label: string;
+    fill: string;
+    color: string;
+    onPress: () => void;
+}) {
+    const scale = useSharedValue(1);
+    const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+    const animateTo = (value: number) => {
+        scale.value = withSpring(value, { damping: 18, stiffness: 420, mass: 0.5 });
+    };
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={onPress}
+            onPressIn={() => animateTo(0.96)}
+            onPressOut={() => animateTo(1)}
+            style={{ flex: 1 }}
+        >
+            <Animated.View style={[{
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: fill,
+                alignItems: 'center',
+                justifyContent: 'center',
+            }, animatedStyle]}>
+                <Text size={16} color={color} style={{ includeFontPadding: false }}>{label}</Text>
+            </Animated.View>
+        </Pressable>
+    );
+}
+
 /* ------------------------------------------------------------------ *
  * Button — mirrors the pinned catalog's four 48dp capsule materials.
  * ------------------------------------------------------------------ */
@@ -65,26 +105,26 @@ export function ButtonReferenceStage({ dark, chrome }: ReferenceStageProps) {
             {/* Parity block: exactly the four 48dp capsules and 16dp gaps
                 from the pinned ButtonsContent.kt, centered by the stage. */}
             <View style={{ alignItems: 'center', gap: 16 }}>
-                <GlassButton appearance="transparent" samplingSource="themeBackdrop" size="large" onPress={() => setTaps((value) => value + 1)}>
+                <GlassButton appearance="transparent" samplingSource="routeScene" size="large" onPress={() => setTaps((value) => value + 1)}>
                     Transparent Liquid Button
                 </GlassButton>
-                <GlassButton appearance="surface" samplingSource="themeBackdrop" size="large" onPress={() => setTaps((value) => value + 1)}>
+                <GlassButton appearance="surface" samplingSource="routeScene" size="large" onPress={() => setTaps((value) => value + 1)}>
                     Surface Liquid Button
                 </GlassButton>
-                <GlassButton appearance="tinted" samplingSource="themeBackdrop" tintColor="#0088FF" size="large" onPress={() => setTaps((value) => value + 1)}>
+                <GlassButton appearance="tinted" samplingSource="routeScene" tintColor="#0088FF" size="large" onPress={() => setTaps((value) => value + 1)}>
                     Tinted Liquid Button
                 </GlassButton>
-                <GlassButton appearance="tinted" samplingSource="themeBackdrop" tintColor="#FF8D28" size="large" onPress={() => setTaps((value) => value + 1)}>
+                <GlassButton appearance="tinted" samplingSource="routeScene" tintColor="#FF8D28" size="large" onPress={() => setTaps((value) => value + 1)}>
                     Tinted Liquid Button
                 </GlassButton>
             </View>
             {chrome ? (
                 <StageExtras>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <GlassButton appearance="surface" samplingSource="themeBackdrop" size="small">S</GlassButton>
-                        <GlassButton appearance="surface" samplingSource="themeBackdrop" size="medium">M</GlassButton>
-                        <GlassButton appearance="surface" samplingSource="themeBackdrop" size="large">L</GlassButton>
-                        <GlassButton appearance="surface" samplingSource="themeBackdrop" size="medium" disabled>Disabled</GlassButton>
+                        <GlassButton appearance="surface" samplingSource="routeScene" size="small">S</GlassButton>
+                        <GlassButton appearance="surface" samplingSource="routeScene" size="medium">M</GlassButton>
+                        <GlassButton appearance="surface" samplingSource="routeScene" size="large">L</GlassButton>
+                        <GlassButton appearance="surface" samplingSource="routeScene" size="medium" disabled>Disabled</GlassButton>
                     </View>
                     <StageStateLabel value={`button · idle · taps ${taps} · ${dark ? 'dark' : 'light'}`} />
                 </StageExtras>
@@ -234,6 +274,8 @@ export const DIALOG_CARD_PADDING = 40;
 
 export function DialogReferenceStage({ dark, chrome }: ReferenceStageProps) {
     const { height: windowHeight } = useWindowDimensions();
+    const [cancelTaps, setCancelTaps] = useState(0);
+    const [confirmTaps, setConfirmTaps] = useState(0);
     const contentColor = dark ? '#FFFFFF' : '#000000';
     const bodyColor = dark ? 'rgba(255,255,255,0.78)' : 'rgba(0,0,0,0.68)';
     const scrim = dark ? 'rgba(18,18,18,0.56)' : 'rgba(41,41,58,0.23)';
@@ -310,17 +352,13 @@ export function DialogReferenceStage({ dark, chrome }: ReferenceStageProps) {
                             {LOREM_IPSUM}
                         </Text>
                     </View>
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: 24, height: 48, flexDirection: 'row', gap: 16 }}>
-                        <View style={{ flex: 1, borderRadius: 24, backgroundColor: cancelFill, alignItems: 'center', justifyContent: 'center' }}>
-                            <Text size={16} color={contentColor} style={{ includeFontPadding: false }}>Cancel</Text>
-                        </View>
-                        <View style={{ flex: 1, borderRadius: 24, backgroundColor: accent, alignItems: 'center', justifyContent: 'center' }}>
-                            <Text size={16} color="#FFFFFF" style={{ includeFontPadding: false }}>Okay</Text>
-                        </View>
+                    <View style={{ position: 'absolute', left: 24, right: 24, bottom: 24, height: 48, flexDirection: 'row', gap: 16 }}>
+                        <DialogReferenceAction label="Cancel" fill={cancelFill} color={contentColor} onPress={() => setCancelTaps((value) => value + 1)} />
+                        <DialogReferenceAction label="Okay" fill={accent} color="#FFFFFF" onPress={() => setConfirmTaps((value) => value + 1)} />
                     </View>
                 </View>
             </View>
-            {chrome ? <StageStateLabel value={`dialog · ${dark ? 'dark' : 'light'}`} /> : null}
+            {chrome ? <StageStateLabel value={`dialog · Cancel ${cancelTaps} · Okay ${confirmTaps} · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }
@@ -465,11 +503,16 @@ export function ControlCenterReferenceStage({ dark, chrome }: ReferenceStageProp
 }
 
 export function MagnifierReferenceStage({ dark, chrome }: ReferenceStageProps) {
+    const [cardHeight, setCardHeight] = useState(300);
+    const onCardLayout = useCallback((event: LayoutChangeEvent) => {
+        const height = event.nativeEvent.layout.height;
+        setCardHeight((current) => Math.abs(current - height) < 0.5 ? current : height);
+    }, []);
     const x = useSharedValue(0);
     const y = useSharedValue(0);
     const startX = useSharedValue(0);
     const startY = useSharedValue(0);
-    const gesture = Gesture.Pan()
+    const makeDragGesture = () => Gesture.Pan()
         .onBegin(() => {
             startX.value = x.value;
             startY.value = y.value;
@@ -478,54 +521,88 @@ export function MagnifierReferenceStage({ dark, chrome }: ReferenceStageProps) {
             x.value = startX.value + event.translationX;
             y.value = startY.value + event.translationY;
         });
+    const lensGesture = useMemo(makeDragGesture, [startX, startY, x, y]);
+    const cursorGesture = useMemo(makeDragGesture, [startX, startY, x, y]);
     const lensStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
     const magnifierMaterial = useMemo<Partial<GlassMaterialTokens>>(() => ({
         opticsModel: 'referenceParity',
         referenceHighlightStyle: 'default',
         radius: 48,
         blurRadius: 0,
-        refractionHeight: 18,
-        refractionAmount: -42,
+        refractionHeight: 8,
+        refractionAmount: -24,
+        referenceContentScaleX: 1 / 1.5,
+        referenceContentScaleY: 1 / 1.5,
+        referenceSampleOffsetY: 80,
         saturation: 1,
         chromaticAberration: 1,
-        highlightAlpha: 0.8,
+        highlightAlpha: 1,
         highlightWidth: 0.5,
         tintAlpha: 0,
-        surfaceColor: { light: 'rgba(255,255,255,0.04)', dark: 'rgba(255,255,255,0.04)' },
-        innerShadowStrength: 0.08,
-        shadowOpacity: 0.14,
-        shadowRadius: 18,
-        shadowOffsetY: 5,
+        surfaceColor: { light: 'rgba(0,0,0,0)', dark: 'rgba(0,0,0,0)' },
+        innerShadowStrength: 0.15,
+        shadowOpacity: 0.12,
+        shadowRadius: 16,
+        shadowOffsetY: 8,
     }), []);
     return (
-        <View style={{ width: '100%', alignItems: 'center' }}>
-            <StageCard tone="light" style={{ width: '88%', maxWidth: 340 }}>
-                <Text type="title4" weight="medium" color="#101820">Magnifier scene</Text>
-                <Text type="body2" color="rgba(16,24,32,0.72)" style={{ marginTop: 8, lineHeight: 22 }}>
-                    拖动下方玻璃透镜，观察边缘折射与高光如何随背景移动。参考实现的 1.5×
-                    内容缩放需要原生 contentScale 通道，当前阶段验证的是边缘折射与跟随。
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 4, marginTop: 14 }}>
-                    {Array.from({ length: 14 }, (_, index) => (
-                        <View key={index} style={{ flex: 1, height: 28, backgroundColor: index % 2 ? '#102030' : '#E95858' }} />
-                    ))}
-                </View>
-            </StageCard>
-            <View style={{ height: 200, width: 220, alignItems: 'center', justifyContent: 'center' }}>
-                <GestureDetector gesture={gesture}>
-                    <Animated.View style={[{ width: 96, height: 96 }, lensStyle]}>
+        <View style={{ width: '100%', minHeight: 470, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+            <View style={{ width: '100%', maxWidth: 400, position: 'relative' }}>
+                <StageCard
+                    tone={dark ? 'dark' : 'light'}
+                    onLayout={onCardLayout}
+                    style={{
+                        minHeight: 300,
+                        borderRadius: 32,
+                        padding: 24,
+                        backgroundColor: dark ? 'rgba(18,18,18,0.9)' : 'rgba(255,255,255,0.9)',
+                    }}
+                >
+                    <Text
+                        size={16}
+                        color={dark ? '#FFFFFF' : '#101820'}
+                        style={{ lineHeight: 22 }}
+                    >
+                        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+                    </Text>
+                </StageCard>
+                <GestureDetector gesture={lensGesture}>
+                    <Animated.View
+                        style={[
+                            { position: 'absolute', top: cardHeight / 2 - 128, alignSelf: 'center', width: 128, height: 96 },
+                            lensStyle,
+                        ]}
+                    >
                         <GlassSurface
                             variant="control"
-                            positioning="inFlow"
+                            positioning="floating"
                             sampling="backdrop"
-                            samplingSource="themeBackdrop"
+                            samplingSource="routeScene"
                             materialOverrides={magnifierMaterial}
-                            style={{ width: 96, height: 96, borderRadius: 48 }}
+                            animatedStyle={lensStyle}
+                            style={{ width: 128, height: 96, borderRadius: 48 }}
                         />
                     </Animated.View>
                 </GestureDetector>
+                <GestureDetector gesture={cursorGesture}>
+                    <Animated.View
+                        style={[
+                            {
+                                position: 'absolute',
+                                top: cardHeight / 2 - 12,
+                                left: '50%',
+                                width: 4,
+                                height: 24,
+                                marginLeft: -2,
+                                borderRadius: 2,
+                                backgroundColor: dark ? '#0091FF' : '#0088FF',
+                            },
+                            lensStyle,
+                        ]}
+                    />
+                </GestureDetector>
             </View>
-            {chrome ? <StageStateLabel value={`magnifier · drag lens · ${dark ? 'dark' : 'light'}`} /> : null}
+            {chrome ? <StageStateLabel value={`magnifier · 1.5× scene zoom · 80dp sample offset · drag lens or cursor · ${dark ? 'dark' : 'light'}`} /> : null}
         </View>
     );
 }

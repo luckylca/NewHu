@@ -6,6 +6,8 @@ import { MotionProvider } from '@/src/ui/motion';
 import {
     GlassAppearanceProvider,
     GlassMaterialProvider,
+    RouteGlassCaptureScope,
+    RouteGlassCaptureSource,
 } from '@newhu/react-native-liquid-glass';
 import type { GlassQuality } from '@newhu/react-native-liquid-glass';
 import { DesignSystemGallery } from './gallery';
@@ -112,40 +114,48 @@ export default function DesignSystemPreviewRoute() {
                     >
                         <View style={{ flex: 1 }}>
                             {Stage ? (
-                                <StageViewport
-                                    background={background}
-                                    dark={dark}
-                                    offsetY={offsetY}
-                                    backgroundBlur={backdropBlur}
-                                    toolbar={showChrome ? (
-                                        <StageToolbar
-                                            title={`${reference} · ${BACKGROUND_LABELS[background]}`}
-                                            subtitle={`${dark ? 'dark' : 'light'} · ${quality}`}
-                                            onBack={() => router.replace('/dev/design-system')}
+                                <RouteGlassCaptureScope>
+                                    <RouteGlassCaptureSource>
+                                        <StageViewport
+                                            background={background}
+                                            dark={dark}
+                                            offsetY={offsetY}
+                                            backgroundBlur={backdropBlur}
+                                            toolbar={showChrome ? (
+                                                <StageToolbar
+                                                    title={`${reference} · ${BACKGROUND_LABELS[background]}`}
+                                                    subtitle={`${dark ? 'dark' : 'light'} · ${quality}`}
+                                                    onBack={() => router.replace('/dev/design-system')}
+                                                    dark={dark}
+                                                    onDarkChange={setDark}
+                                                    background={background}
+                                                    onCycleBackground={cycleBackground}
+                                                    offsetY={offsetY}
+                                                    onOffsetY={setOffsetY}
+                                                />
+                                            ) : undefined}
+                                        >
+                                            <Stage dark={dark} chrome={showChrome} />
+                                        </StageViewport>
+                                    </RouteGlassCaptureSource>
+                                </RouteGlassCaptureScope>
+                            ) : (
+                                <RouteGlassCaptureScope>
+                                    <RouteGlassCaptureSource>
+                                        <DesignSystemGallery
                                             dark={dark}
                                             onDarkChange={setDark}
                                             background={background}
                                             onCycleBackground={cycleBackground}
-                                            offsetY={offsetY}
-                                            onOffsetY={setOffsetY}
+                                            quality={quality}
+                                            onQualityChange={setQuality}
+                                            reducedMotion={reducedMotion}
+                                            onReducedMotionChange={setReducedMotion}
+                                            onOpenReference={openReference}
+                                            initialDialogOpen={showDialog}
                                         />
-                                    ) : undefined}
-                                >
-                                    <Stage dark={dark} chrome={showChrome} />
-                                </StageViewport>
-                            ) : (
-                                <DesignSystemGallery
-                                    dark={dark}
-                                    onDarkChange={setDark}
-                                    background={background}
-                                    onCycleBackground={cycleBackground}
-                                    quality={quality}
-                                    onQualityChange={setQuality}
-                                    reducedMotion={reducedMotion}
-                                    onReducedMotionChange={setReducedMotion}
-                                    onOpenReference={openReference}
-                                    initialDialogOpen={showDialog}
-                                />
+                                    </RouteGlassCaptureSource>
+                                </RouteGlassCaptureScope>
                             )}
                         </View>
                     </GlassMaterialProvider>

@@ -104,6 +104,30 @@ shasum -a 256 "$SOURCE_FILE" \
 "$ADB_BIN" -s "$DEVICE_ID" shell am force-stop "$APP_ID"
 "$ADB_BIN" -s "$DEVICE_ID" shell am start -W -a android.intent.action.VIEW -d "$escaped_uri" "$APP_ID" > "$OUT_DIR/launch.txt" 2>&1
 sleep 8
+# A successful Android Intent does not prove that Expo Router has displayed
+# the requested page. Without a native marker, some 'home' benchmarks really
+# measured the previously restored Settings page and misreported its jank.
+# Other routes lack native testIDs: leave their verification status unknown.
+if [[ "$PAGE" == "home" || "$PAGE" == "settings" || "$PAGE" == "themeSet" ]]; then
+for attempt in 1 2 3; do
+  if python3 "$ROOT_DIR/scripts/performance/assert-route-ready.py" \
+      --serial "$DEVICE_ID" --page "$PAGE" --adb "$ADB_BIN" \
+      --output "$OUT_DIR/route-confirmation-$attempt.json" > "$OUT_DIR/route-confirmation-$attempt.log" 2>&1; then
+    printf 'route_confirmed=true\nroute_attempt=%s\n' "$attempt" >> "$OUT_DIR/environment.txt"
+    break
+  fi
+  if [[ "$attempt" == 3 ]]; then
+    cat "$OUT_DIR/route-confirmation-$attempt.log" >&2
+    echo "Refusing to measure a different page than $PAGE" >&2
+    exit 4
+  fi
+  "$ADB_BIN" -s "$DEVICE_ID" shell am force-stop "$APP_ID"
+  "$ADB_BIN" -s "$DEVICE_ID" shell am start -W -a android.intent.action.VIEW -d "$escaped_uri" "$APP_ID" >> "$OUT_DIR/launch.txt" 2>&1
+  sleep 8
+done
+else
+  printf 'route_confirmed=not_checked\nroute_check_reason=no_native_marker_for_page\n' >> "$OUT_DIR/environment.txt"
+fi
 "$ADB_BIN" -s "$DEVICE_ID" shell screencap -p /sdcard/newhu-page-frame-ready.png
 "$ADB_BIN" -s "$DEVICE_ID" pull /sdcard/newhu-page-frame-ready.png "$OUT_DIR/ready.png" > "$OUT_DIR/ready-pull.txt" 2>&1
 "$ADB_BIN" -s "$DEVICE_ID" shell dumpsys gfxinfo "$APP_ID" reset > "$OUT_DIR/gfxinfo-reset.txt" 2>&1

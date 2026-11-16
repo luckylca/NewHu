@@ -13,7 +13,7 @@ import { useDraftStore } from '@/src/stores/useDraftStore';
 import { useLaterReadStore } from '@/src/stores/useLaterReadStore';
 import { MAIN_PAGE_TOP_SPACING, useMainTabBottomContentInset } from '@/src/components/MainTabLayout';
 
-const UserScreen = ({ navigation }: any) => {
+const UserScreen = ({ navigation, active = true }: any) => {
     const theme = useTheme();
     const insets = useSafeAreaInsets();
     const bottomContentInset = useMainTabBottomContentInset();
@@ -57,7 +57,7 @@ const UserScreen = ({ navigation }: any) => {
     }
 
     return (
-        <PageScaffold>
+        <PageScaffold active={active}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + MAIN_PAGE_TOP_SPACING, paddingBottom: theme.spacing.xxl + bottomContentInset }}>
             <Card
                 feedback="none"

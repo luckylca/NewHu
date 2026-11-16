@@ -34,7 +34,7 @@ const BUTTON_FONT_SIZE: Record<GlassButtonSize, number | undefined> = { small: u
 export const GlassButton = memo(function GlassButton({
     appearance = 'transparent',
     tintColor = '#0088FF',
-    samplingSource = 'themeBackdrop',
+    samplingSource = 'routeScene',
     displacementOnlyDebug = false,
     size = 'medium',
     shape = 'capsule',
@@ -112,6 +112,7 @@ export const GlassButton = memo(function GlassButton({
                         type={BUTTON_FONT[size]}
                         size={BUTTON_FONT_SIZE[size]}
                         color="transparent"
+                        style={{ opacity: 0 }}
                         accessible={false}
                         importantForAccessibility="no-hide-descendants"
                     >

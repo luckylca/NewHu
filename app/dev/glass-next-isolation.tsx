@@ -42,7 +42,7 @@ function cardCopy(index: number) {
 
 export default function GlassNextIsolation() {
     const theme = useTheme();
-    const params = useLocalSearchParams<{ exp?: string; cards?: string; autoscroll?: string; src?: string; t0?: string; t1?: string }>();
+    const params = useLocalSearchParams<{ exp?: string; cards?: string; autoscroll?: string; src?: string; t0?: string; t1?: string; layer?: string; w?: string; h?: string; shared?: string; shadow?: string; dense?: string; probe?: string; glassn?: string; rowtext?: string }>();
     const variant = (['A', 'B', 'C', 'D', 'E'] as const).includes((params.exp ?? '').toUpperCase() as Variant)
         ? (params.exp ?? 'C').toUpperCase() as Variant
         : 'C';
@@ -53,6 +53,36 @@ export default function GlassNextIsolation() {
     // with text inside samples its own glyphs; `themeBackdrop` samples the
     // wallpaper underneath the route instead.
     const sceneSource = params.src === 'theme' ? 'themeBackdrop' : 'routeScene';
+    // `above` paints the card's own children on top of the glass instead of into
+    // the scene it samples. Cards here have a fixed height, so they still size
+    // themselves without their children.
+    const cardContentPlacement = params.layer === 'above' ? 'aboveGlass' as const : 'inFlow' as const;
+    // Cost attribution needs visible count held fixed while sampled area changes,
+    // so width is a separate axis from the card count.
+    const cardWidth = Math.min(100, Math.max(10, Number(params.w) || 100));
+    // Height is the axis that changes how many glass surfaces are on screen at
+    // once: with the page length fixed, shorter cards mean more visible consumers
+    // at the same total sampled area.
+    const cardHeight = Math.min(400, Math.max(40, Number(params.h) || 124));
+    const sharedSource = params.shared === '1';
+    const captureProbe = params.probe === '1';
+    // Cost scales with the number of backdrop consumers, so the deployment rule
+    // needs the low end of that curve: how expensive is one glass card, two...
+    // dense=40 broke the budget. Same op count with plain Views instead of Text
+    // separates "how many draw ops" from "how many text nodes" in the sampled scene.
+    const rowText = params.rowtext !== '0';
+    const glassLimit = params.glassn == null ? Number.POSITIVE_INFINITY : Math.max(0, Number(params.glassn));
+    // Glass area and scene complexity are separate costs. `dense` changes only
+    // how many child views sit inside a fixed-size card, so a cadence difference
+    // between dense=4 and dense=40 is scene complexity, not sampled area.
+    const denseRows = Math.min(60, Math.max(0, Number(params.dense) || 0));
+    // A soft 24 dp outer shadow is the largest single vector draw per card; the
+    // switch exists to price it separately from the optical sampling.
+    // Each of these drives one full-layer AGSL pass. Zeroing them together bounds
+    // how much the extra passes can possibly be worth.
+    const cardOverrides = params.shadow === '0'
+        ? { shadowOpacity: 0, highlightAlpha: 0, innerShadowStrength: 0 }
+        : params.shadow === 'partial' ? { shadowOpacity: 0 } : undefined;
     // Counters are cumulative and a cold start emits a burst of layout, font and
     // image work. Sampling at 1.5 s measured that burst, not the page. Default to
     // a settled window and let callers widen it.
@@ -167,7 +197,22 @@ export default function GlassNextIsolation() {
     const cards = Array.from({ length: cardCount }, (_, index) => {
         const copy = cardCopy(index);
         const stripe = PALETTE[index % PALETTE.length];
-        const body = (
+        const body = denseRows > 0 ? (
+            <View style={styles.denseBody}>
+                {Array.from({ length: denseRows }, (_, row) => (
+                    <View key={row} style={styles.denseRow}>
+                        <View style={[styles.denseDot, { backgroundColor: stripe }]} />
+                        {rowText ? (
+                            <Text style={styles.denseLabel} numberOfLines={1}>
+                                {copy.title} · {row + 1}
+                            </Text>
+                        ) : (
+                            <View style={styles.denseBar} />
+                        )}
+                    </View>
+                ))}
+            </View>
+        ) : (
             <View style={styles.cardBody}>
                 <View style={[styles.stripe, { backgroundColor: stripe }]} />
                 <View style={styles.cardText}>
@@ -176,7 +221,7 @@ export default function GlassNextIsolation() {
                 </View>
             </View>
         );
-        if (!cardsAreGlass) {
+        if (!cardsAreGlass || index >= glassLimit) {
             return (
                 <View key={index} style={[styles.card, styles.cardPlain]}>
                     {body}
@@ -190,7 +235,11 @@ export default function GlassNextIsolation() {
                 positioning="inFlow"
                 sampling={cardSampling}
                 samplingSource={sceneSource}
-                style={styles.card}
+                contentPlacement={cardContentPlacement}
+                sharedSource={sharedSource}
+                captureProbe={captureProbe}
+                materialOverrides={cardOverrides}
+                style={[styles.card, { width: `${cardWidth}%`, height: cardHeight }]}
                 contentStyle={styles.cardBody}
             >
                 {body}
@@ -238,6 +287,11 @@ const styles = StyleSheet.create({
     card: { width: '100%', height: 124, borderRadius: 20 },
     cardPlain: { backgroundColor: '#1e293b' },
     cardBody: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
+    denseBody: { flex: 1, paddingHorizontal: 10, paddingVertical: 6, gap: 2, overflow: 'hidden' },
+    denseRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    denseDot: { width: 6, height: 6, borderRadius: 3 },
+    denseLabel: { color: '#CBD5E1', fontSize: 11, flex: 1 },
+    denseBar: { flex: 1, height: 8, borderRadius: 2, backgroundColor: '#64748B' },
     stripe: { width: 6, height: '62%', borderRadius: 3 },
     cardText: { flex: 1, gap: 4 },
     cardTitle: { color: '#F8FAFC', fontSize: 15, fontWeight: '600' },

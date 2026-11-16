@@ -53,7 +53,7 @@ const MainScreens = () => {
                 </View>
                 {/* 第 1 页：用户 */}
                 <View key="user_page" style={styles.pageWrapper}>
-                    <UserScreen />
+                    <UserScreen active={activeIndex === 1} />
                 </View>
             </PagerView>
 
