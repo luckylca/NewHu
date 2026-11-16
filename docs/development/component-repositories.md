@@ -1,6 +1,6 @@
 # Component repository layout
 
-## Ownership and local origins
+## Ownership and local Git repositories
 
 This migration preserves the current V1 app behavior and checkpoints the original worktree. No code is published to GitHub.
 
@@ -10,9 +10,9 @@ This migration preserves the current V1 app behavior and checkpoints the origina
 | Hyper UI | `NewHu/project/react-native-hyper-ui/` | Theme families, reusable UI and motion |
 | Liquid Glass | `NewHu/project/react-native-liquid-glass/` | Optical engine, native bridge, independent native demo, reusable renderer tests |
 
-Each component is a real separate Git repository. Its local origin is a bare repository in the sibling directory `NewHu-component-repos/` (no extra working copy). NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies.
+Each component is a real separate Git repository with its own .git/ directory inside its package directory. NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies. No extra local bare origin or duplicated working directory is needed.
 
-**Local portability:** the two bare repositories are essential backups and currently local-only. The URLs in .gitmodules point to this Mac. To restore on another machine, copy/restore the bare stores and run `COMPONENT_REPOS_DIR=/path/to/store bash scripts/init-components.sh`. A hosted remote may later replace each local URL, but no hosted repository has been created or pushed by this migration. Do not push the new superproject branch to GitHub until the two pinned component commits are also available from appropriate remotes.
+**Local portability:** both component repositories are currently local-only and have no configured origin. The URLs in .gitmodules refer to the original working repositories on this Mac, allowing another local checkout to initialize its pins from those repositories. For a local checkout at another location, use `COMPONENT_SOURCE_ROOT=/path/to/existing/NewHu bash scripts/init-components.sh`. Before sharing or cloning on another machine, configure actual hosted Git remotes, publish the required component commits and replace the local URLs in .gitmodules. Do not remove the original component .git/ directories; they hold the authoritative component histories. Git may relocate embedded submodule metadata into the parent .git/modules during submodule operations such as absorbgitdirs; this is standard Git behavior, not a duplicate repo.
 
 ## Setup
 
@@ -40,7 +40,7 @@ cd example/android-native
 
 The native demo wrapper and Gradle settings are self-contained; no NewHu application or Expo is required for the native demo. To benchmark the intended device, set ADB_SERIAL explicitly. For JS development, use the consuming NewHu root npm installation or install standalone dependencies in the library. Hyper UI can resolve the private Glass peer from its sibling checkout using `npm install --no-save --package-lock=false ../react-native-liquid-glass`.
 
-Commit and push changes to the component local origin, then explicitly update NewHu's pinned commit with `git add project/react-native-liquid-glass` and commit at NewHu root. Do not update a gitlink to a commit absent from the component origin. Review and merge changes within the component repository before changing the application's pins.
+Commit changes in the component repository, then explicitly update NewHu's pinned commit with `git add project/react-native-liquid-glass` and commit at NewHu root. Review and merge changes within the component repository before changing the application's pins. If a hosted origin is configured later, publish the referenced component commit before sharing the app pin.
 
 ## Branches and archived research
 
@@ -70,6 +70,6 @@ Historical raw experiment captures, compressed archives, redundant Git bundles a
 - A fresh superproject checkout initialized the two pinned local submodules successfully. App imports resolve to the actual local component directories.
 - A clean standalone Glass clone under /tmp built :liquidglass-core:assembleDebug and :app:assembleDebug without NewHu or RN dependencies (2.8 MB APK). The temporary clone/build was removed.
 - Expo Android autolinking resolved the extracted native module. Android JS export bundled 2,884 modules successfully. Temporary export was removed.
-- The old full-application rebuild worktree was removed; its original branch remains. The redundant temporary migration archives and bundles were subsequently deleted at the owner’s request.
+- The old full-application rebuild worktree was removed; its original branch remains. The redundant temporary migration archives, bundles and external bare repositories were subsequently deleted at the owner’s request. Component history is retained in each component .git/ directory.
 - A pre-existing duplicate JSX attribute in the reference fixture was removed (kept the conditional last value) to unblock application typecheck.
 - App native Release build and physical-device visual/performance tests were not rerun; this is an ownership and build-structure migration, not an optical implementation change.

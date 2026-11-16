@@ -5,7 +5,7 @@
 ## 独立组件仓库边界（2026-11-16）
 
 - NewHu 是应用仓库；`project/react-native-hyper-ui`、`project/react-native-liquid-glass` 是独立 Git Submodule，各自维护 main 和研发分支。先读 `docs/development/component-repositories.md`。
-- 引擎修改在 Glass 子仓库提交，主题组件修改在 Hyper UI 子仓库提交；在子仓库保存并推送到本地 origin 后，NewHu 才提交 gitlink。禁止再次为组件实验创建完整 NewHu 副本。
+- 引擎修改在 Glass 子仓库提交，主题组件修改在 Hyper UI 子仓库提交；在子仓库独立提交后，NewHu 才提交 gitlink；当前无需本地 origin 或额外裸仓库，未来配置远程后再发布相应提交。禁止再次为组件实验创建完整 NewHu 副本。
 - V2 研发分支 `feature/renderer-v2` 暂停，不替换正式主分支；历史 V2 应用集成保存在原 NewHu Git 分支。新引擎开发应使用独立 Demo。
 - 初次检出执行 `bash scripts/init-components.sh`，然后 `npm ci`；组件构建输出由 postinstall 生成，不提交 lib 或 node_modules。测试 `npm run components:check` 与 `npm run check`。
 

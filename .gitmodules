@@ -1,8 +1,8 @@
 [submodule "project/react-native-liquid-glass"]
 	path = project/react-native-liquid-glass
-	url = /Users/lucky/Desktop/project/web/rn/NewHu-component-repos/react-native-liquid-glass.git
+	url = /Users/lucky/Desktop/project/web/rn/NewHu/project/react-native-liquid-glass
 	branch = main
 [submodule "project/react-native-hyper-ui"]
 	path = project/react-native-hyper-ui
-	url = /Users/lucky/Desktop/project/web/rn/NewHu-component-repos/react-native-hyper-ui.git
+	url = /Users/lucky/Desktop/project/web/rn/NewHu/project/react-native-hyper-ui
 	branch = main
