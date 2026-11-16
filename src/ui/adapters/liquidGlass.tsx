@@ -16,6 +16,13 @@ import type {
     AppInputProps,
     AppListRowProps,
     AppMaterialScopeProps,
+    AppOpticalDiagnostics,
+    AppOverlayProps,
+    AppPreviewKit,
+    AppPreviewMaterial,
+    AppGlassPreviewVariant,
+    AppPreviewPanelProps,
+    AppPreviewScopeProps,
     AppOpticalPanelProps,
     AppWidgetSet,
     AppMenuProps,
@@ -265,10 +272,132 @@ const widgets: AppWidgetSet = {
     useSurfaceEnvironment: GlassUI.useSurfaceEnvironment,
 };
 
+/**
+ * Overlay layer.
+ *
+ * Wraps a floating bar in the package's own overlay scope so controls inside it
+ * render with the overlay material rather than the page's. This is the
+ * library capability the app would otherwise have to import directly.
+ */
+function Overlay({ children, zIndex }: AppOverlayProps) {
+    return <GlassUI.GlassOverlay zIndex={zIndex}>{children}</GlassUI.GlassOverlay>;
+}
+
+/**
+ * Preview kit.
+ *
+ * The theme picker must draw this family while another is mounted, so the scope
+ * publishes a *supplied* token set instead of reading the live one, and each
+ * panel samples a local backdrop. The materials are the family's real ones.
+ */
+function PreviewScope({ children, dark }: AppPreviewScopeProps) {
+    return (
+        <GlassUI.GlassAppearanceProvider tokens={dark ? GlassUI.liquidGlassDarkTheme.glass : GlassUI.liquidGlassLightTheme.glass} dark={dark}>
+            {children}
+        </GlassUI.GlassAppearanceProvider>
+    );
+}
+
+function PreviewPanel({ variant, floating, borderRadius, borderColor, style, contentStyle, children }: AppPreviewPanelProps) {
+    return (
+        <GlassUI.GlassSurface
+            variant={variant}
+            positioning={floating ? 'floating' : 'inFlow'}
+            sampling="local"
+            style={[borderRadius !== undefined ? { borderRadius } : null, borderColor ? { borderColor } : null, style]}
+            contentStyle={contentStyle}
+        >
+            {children}
+        </GlassUI.GlassSurface>
+    );
+}
+
+/**
+ * Parse an sRGB colour into normalised channels.
+ *
+ * The native thumbnail view takes premultiplied-friendly float channels, and the
+ * token table mixes `rgba()` strings with hex, so both forms are handled here
+ * rather than in the page.
+ */
+function parseColor(value: string): number[] {
+    const functional = value.match(/rgba?\(([^)]+)\)/i);
+    if (functional) {
+        const parts = functional[1].split(',').map((part) => Number.parseFloat(part.trim()));
+        if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+            return [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts[3] ?? 1];
+        }
+    }
+    const hex = value.replace('#', '').trim();
+    if (/^[0-9a-f]{3}$/i.test(hex)) {
+        return [...hex].map((digit) => Number.parseInt(`${digit}${digit}`, 16) / 255).concat(1);
+    }
+    if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) {
+        return [
+            Number.parseInt(hex.slice(0, 2), 16) / 255,
+            Number.parseInt(hex.slice(2, 4), 16) / 255,
+            Number.parseInt(hex.slice(4, 6), 16) / 255,
+            hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
+        ];
+    }
+    return [1, 1, 1, 0.2];
+}
+
+/**
+ * Flat material numbers for the native thumbnail renderer.
+ *
+ * Order: four RGBA colours (base tint, accent, highlight, inner shade), then
+ * refraction, chromatic aberration, highlight alpha, noise, opacity and radius.
+ * The page passes this straight through and never reads a token itself.
+ */
+function previewMaterials(dark: boolean, variant: AppGlassPreviewVariant): AppPreviewMaterial {
+    const tokens = (dark ? GlassUI.liquidGlassDarkTheme : GlassUI.liquidGlassLightTheme).glass;
+    const material = tokens.materials[variant];
+    const mode = dark ? 'dark' : 'light';
+    const colors = [
+        tokens.procedural.baseTint[mode],
+        (material.accentTint ?? tokens.procedural.accentTint)[mode],
+        tokens.procedural.highlightTint[mode],
+        tokens.procedural.innerShade[mode],
+    ];
+    return [
+        ...colors.flatMap(parseColor),
+        material.refractionAmount,
+        material.chromaticAberration,
+        material.highlightAlpha,
+        tokens.procedural.noiseStrength,
+        material.opacity ?? 1,
+        material.radius,
+    ];
+}
+
+const preview: AppPreviewKit = { Scope: PreviewScope, Panel: PreviewPanel, materials: previewMaterials };
+
+/**
+ * Native renderer diagnostics.
+ *
+ * The engine and its counters live in the renderer, but the pages that record
+ * performance runs are product screens. Exposing them here keeps those screens
+ * free of a package import while changing nothing about how the runs work.
+ */
+const diagnostics: AppOpticalDiagnostics = {
+    getEngine: () => GlassUI.getGlassNativeEngine(),
+    setEngine: (engine) => GlassUI.setGlassNativeEngine(engine),
+    setTelemetryEnabled: (enabled) => GlassUI.setLiquidGlassPerformanceTelemetryEnabled(enabled),
+    beginScrollSession: (page) => GlassUI.beginEffectiveScrollFpsSession(page),
+    getStats: () => GlassUI.getLiquidGlassPerformanceStats(),
+    setSharedPass: (enabled, probe) => {
+        GlassUI.setSharedPassEnabled(enabled);
+        GlassUI.setSharedPassProbe(probe);
+    },
+};
+
 export const liquidGlassAdapter: AppUIAdapter = {
     name: 'liquidGlass',
     Provider,
     MaterialScope,
+    Overlay,
+    preview,
+    diagnostics,
     widgets,
     optical: {
         Panel: ({ variant, surfaceRole, positioning, sampling, style, contentStyle, children }: AppOpticalPanelProps) => (
@@ -283,6 +412,12 @@ export const liquidGlassAdapter: AppUIAdapter = {
                 {children}
             </GlassUI.GlassSurface>
         ),
+        route: {
+            setEngine: (engine) => GlassUI.setGlassRuntime({ engine }),
+            freeze: (providerId) => GlassUI.glassController.freeze(providerId),
+            oneShot: (providerId) => GlassUI.glassController.oneShot(providerId),
+            resume: (providerId) => GlassUI.glassController.resume(providerId),
+        },
         panelRadius: GlassUI.liquidGlassLightTheme.glass.materials.preferencePanel.radius,
         tint: (dark: boolean) => (dark ? GlassUI.liquidGlassDarkTheme.glass.tint.dark : GlassUI.liquidGlassLightTheme.glass.tint.light),
     },

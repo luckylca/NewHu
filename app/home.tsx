@@ -7,10 +7,9 @@ import { useUserStore } from '@/src/stores/useUserStore';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setSharedPassEnabled, setSharedPassProbe } from '@newhu/react-native-liquid-glass';
 import { Dimensions, FlatList, InteractionManager, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, ScrollView, View, StyleSheet, Share } from 'react-native';
 import type { FlatListProps, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
-import { Card, FeedPage, Icon, Menu, PageFlatList, PageScrollView, SearchBar, Text, usePageContentInset } from '@/src/ui';
+import { Card, FeedPage, Icon, Menu, PageFlatList, PageScrollView, SearchBar, Text, usePageContentInset, useUIRuntime } from '@/src/ui';
 import { useTheme } from '@/src/ui/theme';
 import { useSettingStore } from '../src/stores/useSettingStore';
 import { useStoreHydrated } from '@/src/hooks/useStoreHydrated';
@@ -481,11 +480,11 @@ const HomeScreen = ({ active = true }: HomeScreenProps) => {
     // so pass on and pass off can be captured from one build without changing the
     // feed content or the scroll position between the two frames.
     const { pass } = useLocalSearchParams<{ pass?: string }>();
+    const { diagnostics } = useUIRuntime();
     useEffect(() => {
-        if (pass === undefined) return;
-        setSharedPassEnabled(pass !== '0');
-        setSharedPassProbe(pass === '2');
-    }, [pass]);
+        if (pass === undefined || !diagnostics) return;
+        diagnostics.setSharedPass(pass !== '0', pass === '2');
+    }, [pass, diagnostics]);
     if (__DEV__ && active) recordPageRenderDiagnostic('home', 'screenRenders');
     const activeRef = useRef(active);
     activeRef.current = active;

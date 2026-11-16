@@ -66,7 +66,24 @@ Rules that keep the graph acyclic:
 Business code imports from `@/src/ui` and nowhere else. It must not import a
 package name directly, and it must not reach into a package's `src/` directory.
 TypeScript `paths` aliases for the two packages were removed so that resolution
-goes through the real package entry points. Library code stays in src; lib output is generated and ignored. If editing a component source, rebuild with `npm run components:build`. Metro continues consuming the React Native source exports. The Expo plugin still links Android Core from the same path.
+goes through the real package entry points.
+
+Two groups of code legitimately need more than the contract:
+
+- **The adapter layer itself** (`src/ui/adapters/`, `src/ui/previewThemes.ts`).
+  Mapping the contract onto each library is its entire job, so it is the only
+  application code that imports both packages.
+- **Engine test benches** (`app/dev/*`, `src/dev/design-system/*`). These exist to
+  exercise the renderer directly — reference parity, pass on/off isolation,
+  benchmarks — and importing the package is the point. They are internal
+  diagnostics, not product screens, and no shipped route depends on them.
+
+Capabilities that started in product screens were moved behind the adapter rather
+than left as direct imports: route-transition capture (`optical.route`),
+renderer diagnostics (`diagnostics`), the floating overlay layer (`Overlay`) and
+the theme-picker preview kit (`preview`). A page that asks "does this family have
+an optical engine?" reads the capability and skips the work; it never learns
+which package is mounted. Library code stays in src; lib output is generated and ignored. If editing a component source, rebuild with `npm run components:build`. Metro continues consuming the React Native source exports. The Expo plugin still links Android Core from the same path.
 
 ## Developing a component
 

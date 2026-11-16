@@ -15,8 +15,7 @@ import {
 } from '@/src/semantic-v2/runtimeAssets';
 import { resetSemanticV2Runtime } from '@/src/semantic-v2/badgeSelector';
 import { notify } from '@/src/stores/useNotificationStore';
-import { Button, Card, Dialog, Divider, Icon, PageFlashList, PageScaffold, Pressable, TopAppBar } from '@/src/ui';
-import { GlassOverlay } from '@newhu/react-native-liquid-glass';
+import { Button, Card, Dialog, Divider, Icon, PageFlashList, PageScaffold, Pressable, TopAppBar, useUIRuntime } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import type { IconName } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
@@ -55,6 +54,7 @@ function formatBytes(bytes: number) {
 
 export default function StorageManagementScreen() {
     const theme = useTheme();
+    const { Overlay } = useUIRuntime();
     const perfParams = useLocalSearchParams<{ perf?: string; perfPlan?: string }>();
     const storagePerfEnabled = perfParams.perf === '1' || perfParams.perfPlan === '1';
     const reportStoragePerf = useCallback((name: string, durationMs: number) => {
@@ -358,7 +358,7 @@ export default function StorageManagementScreen() {
             </>
         </PageScaffold>
 
-        <GlassOverlay zIndex={20}>
+        <Overlay zIndex={20}>
             <Animated.View
                 pointerEvents={managing ? 'auto' : 'none'}
                 style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, padding: theme.spacing.lg, paddingBottom: theme.spacing.xl, backgroundColor: theme.colors.background, borderTopWidth: 1, borderTopColor: theme.colors.dividerLine }, actionBarStyle]}
@@ -367,7 +367,7 @@ export default function StorageManagementScreen() {
                     {selected.size > 0 ? `删除 ${selected.size} 篇 · ${formatBytes(selectedBytes)}` : '选择要删除的内容'}
                 </Button>
             </Animated.View>
-        </GlassOverlay>
+        </Overlay>
         </View>
         </Profiler>
     );

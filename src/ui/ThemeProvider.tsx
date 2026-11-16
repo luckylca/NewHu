@@ -16,6 +16,7 @@ import type {
     AppComponentSet,
     AppUIAdapter,
     AppOpticalCapability,
+    AppOpticalDiagnostics,
     AppTheme,
     AppThemeName,
     AppWidgetSet,
@@ -31,6 +32,10 @@ export interface UIRuntimeValue {
     widgets: AppWidgetSet;
     /** Optical materials; absent for a family that paints no glass. */
     optical?: AppOpticalCapability;
+    /** Native renderer diagnostics; absent without an optical engine. */
+    diagnostics?: AppOpticalDiagnostics;
+    /** Overlay layer for a bar that floats above page content. */
+    Overlay: AppUIAdapter['Overlay'];
     /** The resolved adapter, for the few layout questions only it can answer. */
     adapter: AppUIAdapter;
     /** Family name and appearance, before theme resolution. */
@@ -77,6 +82,8 @@ export function useUIRuntimeValue(): UIRuntimeValue {
             components: adapter.components,
             widgets: adapter.widgets,
             optical: adapter.optical,
+            diagnostics: adapter.diagnostics,
+            Overlay: adapter.Overlay,
             adapter,
             themeName: resolvedName,
             dark,

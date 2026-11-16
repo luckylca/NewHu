@@ -11,8 +11,7 @@ import {
     type WallpaperBlurLevel,
 } from '@/src/ui/theme';
 import { resolveBaseTheme, type ThemePreview } from '@/src/ui/previewThemes';
-import { GlassAppearanceProvider, GlassSurface } from '@newhu/react-native-liquid-glass';
-import type { GlassTokens } from '@newhu/react-native-liquid-glass';
+import { uiRegistry } from '@/src/ui/registry';
 
 import {
     supportsNativeThemePreviewLiquidGlass,
@@ -286,7 +285,6 @@ function ThemeStyleCard({
     return (
         <GlassThemeCard
             theme={theme}
-            glass={theme.glass}
             title={title}
             summary={summary}
             selected={selected}
@@ -404,27 +402,24 @@ function SolidThemePreview({ theme }: { theme: ThemePreview }) {
  * the picker shows is what the family paints. It takes a non-optional `glass`
  * token set: this branch only exists when the family supplied one.
  */
-function GlassThemeCard({ theme, glass, title, summary, selected, onPress }: {
+function GlassThemeCard({ theme, title, summary, selected, onPress }: {
     theme: ThemePreview;
-    glass: GlassTokens;
     title: string;
     summary: string;
     selected: boolean;
     onPress: () => void;
 }) {
+    const { Scope: PreviewScope, Panel: PreviewPanel, materials } = uiRegistry.liquidGlass.preview;
     const primaryText = theme.colors.onGlass;
     const secondaryText = theme.colors.onGlassSecondary;
-    const glassPreviewMaterials = useMemo(() => {
-        const withGlass = { ...theme, glass };
-        return {
-            bar: resolvePreviewMaterial(withGlass, 'bar'),
-            card: resolvePreviewMaterial(withGlass, 'card'),
-            tabBar: resolvePreviewMaterial(withGlass, 'tabBar'),
-        };
-    }, [theme, glass]);
+    const glassPreviewMaterials = useMemo(() => ({
+        bar: materials(theme.dark, 'bar'),
+        card: materials(theme.dark, 'card'),
+        tabBar: materials(theme.dark, 'tabBar'),
+    }), [materials, theme.dark]);
 
     return (
-        <GlassAppearanceProvider tokens={glass} dark={theme.dark}>
+        <PreviewScope dark={theme.dark}>
             <ThemeCardChrome theme={theme} title={title} summary={summary} selected={selected} onPress={onPress}>
                 <View style={[styles.themePreview, { backgroundColor: theme.wallpaperBase }]}>
                     {theme.defaultBackdrop === 'ambient' ? <DefaultAmbientBackdrop dark={theme.dark} /> : null}
@@ -442,45 +437,43 @@ function GlassThemeCard({ theme, glass, title, summary, selected, onPress }: {
                         />
                     ) : (
                         <>
-                            <GlassSurface
+                            <PreviewPanel
                                 variant="bar"
-                                positioning="floating"
-                                sampling="local"
-                                style={[styles.previewHeader, { backgroundColor: 'transparent' }]}
+                                floating
+                                style={styles.previewHeader}
                                 contentStyle={styles.previewLineRow}
                             >
                                 <View style={[styles.previewDot, { backgroundColor: theme.colors.primary }]} />
                                 <View style={[styles.previewLine, { width: '45%', backgroundColor: primaryText }]} />
                                 <View style={[styles.previewLine, { width: '20%', backgroundColor: secondaryText }]} />
-                            </GlassSurface>
+                            </PreviewPanel>
                             <View style={styles.previewContent}>
-                                <GlassSurface
+                                <PreviewPanel
                                     variant="card"
-                                    positioning="inFlow"
-                                    sampling="local"
-                                    style={[styles.previewCard, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
+                                    borderColor={theme.colors.outline}
+                                    style={styles.previewCard}
                                 >
                                     <View style={{ gap: 5 }}>
                                         <View style={[styles.previewLine, { width: '72%', backgroundColor: primaryText }]} />
                                         <View style={[styles.previewLine, { width: '48%', backgroundColor: secondaryText }]} />
                                     </View>
-                                </GlassSurface>
+                                </PreviewPanel>
                             </View>
-                            <GlassSurface
+                            <PreviewPanel
                                 variant="tabBar"
-                                positioning="floating"
-                                sampling="local"
-                                style={[styles.previewBar, { backgroundColor: 'transparent', borderColor: theme.colors.outline }]}
+                                floating
+                                borderColor={theme.colors.outline}
+                                style={styles.previewBar}
                                 contentStyle={styles.previewLineRow}
                             >
                                 <View style={[styles.previewLine, { width: '40%', backgroundColor: primaryText }]} />
                                 <View style={[styles.previewLine, { width: '18%', backgroundColor: secondaryText }]} />
-                            </GlassSurface>
+                            </PreviewPanel>
                         </>
                     )}
                 </View>
             </ThemeCardChrome>
-        </GlassAppearanceProvider>
+        </PreviewScope>
     );
 }
 
@@ -491,52 +484,6 @@ function CardSectionTitle({ children }: { children: React.ReactNode }) {
             <Text type="footnote1" weight="bold" color={theme.colors.primary}>{children}</Text>
         </View>
     );
-}
-
-type PreviewGlassVariant = 'bar' | 'card' | 'tabBar';
-
-function resolvePreviewMaterial(theme: ThemePreview, variant: PreviewGlassVariant) {
-    if (!theme.glass) return [];
-    const material = theme.glass.materials[variant];
-    const mode = theme.dark ? 'dark' : 'light';
-    const colors = [
-        theme.glass.procedural.baseTint[mode],
-        (material.accentTint ?? theme.glass.procedural.accentTint)[mode],
-        theme.glass.procedural.highlightTint[mode],
-        theme.glass.procedural.innerShade[mode],
-    ];
-    return [
-        ...colors.flatMap(parseGlassRgba),
-        material.refractionAmount,
-        material.chromaticAberration,
-        material.highlightAlpha,
-        theme.glass.procedural.noiseStrength,
-        material.opacity ?? 1,
-        material.radius,
-    ];
-}
-
-function parseGlassRgba(value: string): number[] {
-    const functional = value.match(/rgba?\(([^)]+)\)/i);
-    if (functional) {
-        const parts = functional[1].split(',').map((part) => Number.parseFloat(part.trim()));
-        if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
-            return [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts[3] ?? 1];
-        }
-    }
-    const hex = value.replace('#', '').trim();
-    if (/^[0-9a-f]{3}$/i.test(hex)) {
-        return [...hex].map((digit) => Number.parseInt(`${digit}${digit}`, 16) / 255).concat(1);
-    }
-    if (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) {
-        return [
-            Number.parseInt(hex.slice(0, 2), 16) / 255,
-            Number.parseInt(hex.slice(2, 4), 16) / 255,
-            Number.parseInt(hex.slice(4, 6), 16) / 255,
-            hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) / 255 : 1,
-        ];
-    }
-    return [1, 1, 1, 0.2];
 }
 
 const styles = StyleSheet.create({

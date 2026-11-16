@@ -12,6 +12,10 @@ import type {
     AppInputProps,
     AppListRowProps,
     AppMaterialScopeProps,
+    AppOverlayProps,
+    AppPreviewKit,
+    AppPreviewPanelProps,
+    AppPreviewScopeProps,
     AppWidgetSet,
     AppMenuProps,
     AppNavigationBarProps,
@@ -266,14 +270,73 @@ function MaterialScope({ children }: AppMaterialScopeProps) {
     return <View style={styles.scope}>{children}</View>;
 }
 
+/**
+ * Overlay layer.
+ *
+ * HyperOS draws its bars in normal flow, so a floating overlay has no material
+ * context to hand its children — it only has to sit above the page and let
+ * touches reach the controls inside it.
+ */
+function Overlay({ children, zIndex = 0 }: AppOverlayProps) {
+    return (
+        <View
+            pointerEvents="box-none"
+            style={[styles.overlay, { zIndex }]}
+        >
+            {children}
+        </View>
+    );
+}
+
+/**
+ * Preview kit.
+ *
+ * HyperOS has no optical tokens, so the scope only establishes the appearance
+ * and the panel is a plain filled surface. That is the family's real material
+ * at thumbnail size, not an approximation of another family's glass.
+ */
+function PreviewScope({ children }: AppPreviewScopeProps) {
+    return <>{children}</>;
+}
+
+function PreviewPanel({ variant, floating, borderRadius, borderColor, style, contentStyle, children }: AppPreviewPanelProps) {
+    return (
+        <View
+            style={[
+                styles.previewPanel,
+                floating ? styles.previewFloating : null,
+                variant === 'card' ? styles.previewCard : null,
+                borderRadius !== undefined ? { borderRadius } : null,
+                borderColor ? { borderColor, borderWidth: StyleSheet.hairlineWidth } : null,
+                style,
+            ]}
+        >
+            <View style={contentStyle}>{children}</View>
+        </View>
+    );
+}
+
+const preview: AppPreviewKit = {
+    Scope: PreviewScope,
+    Panel: PreviewPanel,
+    // No optical material: the picker draws a solid thumbnail instead.
+    materials: () => [],
+};
+
 const styles = StyleSheet.create({
     scope: { flex: 1 },
+    overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+    previewPanel: { backgroundColor: 'transparent' },
+    previewFloating: { position: 'absolute', left: 0, right: 0 },
+    previewCard: { marginHorizontal: 16 },
 });
 
 export const hyperosAdapter: AppUIAdapter = {
     name: 'hyperos',
     Provider,
     MaterialScope,
+    Overlay,
+    preview,
     widgets,
     components,
     usesOpticalBackdrop: false,

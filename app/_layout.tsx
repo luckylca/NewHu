@@ -2,7 +2,7 @@
 import { AppBackground } from '@/src/components/background/AppBackground';
 import { GlobalNotificationHost } from '@/src/components/GlobalNotificationHost';
 import { LaterReadFloatingBubble } from '@/src/components/LaterReadFloatingBubble';
-import { AppUIHost, useUIRuntimeValue } from '@/src/ui';
+import { AppUIHost, useUIRuntime, useUIRuntimeValue } from '@/src/ui';
 import { getWallpaperBase } from '@/src/ui/theme';
 import { useReducedMotionPreference } from '@/src/ui/motion';
 import { navigationFonts } from '@/src/ui/navigationTheme';
@@ -24,7 +24,7 @@ import { useNetworkStore } from '@/src/stores/useNetworkStore';
 import { useUserStore } from '@/src/stores/useUserStore';
 import { recoverSyncingActions } from '@/src/db/repositories/outboxRepository';
 import { getApiInstance } from '@/src/api/ZhihuApi';
-import { glassController, setGlassRuntime } from '@newhu/react-native-liquid-glass';
+import { resolveAdapter } from '@/src/ui/registry';
 
 type RouteTransitionNavigation = {
 	isFocused: () => boolean;
@@ -39,38 +39,42 @@ function RouteGlassScene({ children }: { children: ReactNode }) {
 	const route = useRoute();
 	const providerId = React.useId();
 	const openingTransition = React.useRef(false);
+	// Route-transition capture is a renderer capability. A family with no
+	// recorder has none, and then there is nothing to drive.
+	const routeControl = useUIRuntime().optical?.route;
 
 	React.useEffect(() => {
+		if (!routeControl) return;
 		const unsubscribeStart = navigation.addListener('transitionStart', (event) => {
 			const focused = navigation.isFocused();
 			if (event.data?.closing) {
 				openingTransition.current = false;
-				if (focused) glassController.freeze(providerId);
+				if (focused) routeControl.freeze(providerId);
 			} else if (focused) {
 				openingTransition.current = true;
-				glassController.oneShot(providerId);
+				routeControl.oneShot(providerId);
 			} else {
-				glassController.freeze(providerId);
+				routeControl.freeze(providerId);
 			}
 		});
 		const unsubscribeEnd = navigation.addListener('transitionEnd', (event) => {
 			const focused = navigation.isFocused();
 			if (!event.data?.closing && focused) {
 				openingTransition.current = false;
-				glassController.resume(providerId);
+				routeControl.resume(providerId);
 			}
 		});
 		const unsubscribeFocus = navigation.addListener('focus', () => {
-			if (navigation.isFocused() && !openingTransition.current) glassController.resume(providerId);
+			if (navigation.isFocused() && !openingTransition.current) routeControl.resume(providerId);
 		});
-		const unsubscribeBlur = navigation.addListener('blur', () => glassController.freeze(providerId));
+		const unsubscribeBlur = navigation.addListener('blur', () => routeControl.freeze(providerId));
 		return () => {
 			unsubscribeStart();
 			unsubscribeEnd();
 			unsubscribeFocus();
 			unsubscribeBlur();
 		};
-	}, [navigation, providerId]);
+	}, [navigation, providerId, routeControl]);
 
 	const routeParams = route.params as { settingsBenchCase?: string } | undefined;
 	return (
@@ -92,7 +96,8 @@ SplashScreen.setOptions({ duration: 180, fade: true });
 
 // Pick the Android glass engine before any route/provider mounts. Switching
 // theme families must not swap the native surface component tree at runtime.
-if (Platform.OS === 'android') setGlassRuntime({ engine: 'core' });
+// The engine belongs to the optical family, so ask its adapter for it.
+if (Platform.OS === 'android') resolveAdapter('liquidGlass').optical?.route.setEngine('core');
 
 export default function RootLayout() {
 	// The runtime is resolved before the provider tree so the root itself can
@@ -102,9 +107,9 @@ export default function RootLayout() {
 	const reducedMotion = useReducedMotionPreference();
 	React.useLayoutEffect(() => {
 		if (Platform.OS !== 'android') {
-			setGlassRuntime({ engine: uiTheme.name === 'liquidGlass' ? 'core' : 'legacy' });
+			uiRuntime.adapter.optical?.route.setEngine(uiTheme.name === 'liquidGlass' ? 'core' : 'legacy');
 		}
-	}, [uiTheme.name]);
+	}, [uiRuntime.adapter, uiTheme.name]);
 	const networkStatus = useNetworkStore((state) => state.status);
 	const consentHydrated = useStoreHydrated(useConsentStore);
 	const userHydrated = useStoreHydrated(useUserStore);

@@ -258,10 +258,122 @@ export interface AppOpticalPanelProps {
 export interface AppOpticalCapability {
     /** The optical surface itself. */
     Panel: React.ComponentType<AppOpticalPanelProps>;
+    /** Route-transition capture control for the native recorder. */
+    route: AppOpticalRouteControl;
     /** Corner radius the family's panel material uses. */
     panelRadius: number;
     /** Base tint painted over an overlay that already has a surface. */
     tint: (dark: boolean) => string;
+}
+
+/**
+ * Route-transition capture control for a family that records the scene.
+ *
+ * A navigation transition is a native event, so the layout has to tell the
+ * renderer when to freeze, take a one-shot capture, or resume live sampling.
+ * Exposing it here keeps the root layout free of any renderer import.
+ */
+export interface AppOpticalRouteControl {
+    /**
+     * Choose the engine before any provider mounts.
+     *
+     * Called once at module scope: switching it later would replace the native
+     * surface tree, which a theme change must never do.
+     */
+    setEngine(engine: AppGlassEngine): void;
+    /** Stop capturing while a closing transition runs. */
+    freeze(providerId: string): void;
+    /** Capture a single frame for an opening transition. */
+    oneShot(providerId: string): void;
+    /** Resume live sampling after a transition settles. */
+    resume(providerId: string): void;
+}
+
+/**
+ * Renderer diagnostics.
+ *
+ * Present only for a family that runs a native optical engine. A page that wants
+ * to record a performance run asks whether the capability exists instead of
+ * importing the engine, so the page has no dependency on the renderer package.
+ */
+export interface AppOpticalDiagnostics {
+    /** Engine currently driving the native surfaces. */
+    getEngine(): AppGlassEngine;
+    /** Force an engine for the duration of a measurement run. */
+    setEngine(engine: AppGlassEngine): void;
+    /** Turn frame/capture counters on or off. */
+    setTelemetryEnabled(enabled: boolean): void;
+    /** Begin a scroll-FPS sampling window labelled with a page name. */
+    beginScrollSession(page: string): void;
+    /** Read the counters; `null` when no native module is attached. */
+    getStats(): Promise<Readonly<Record<string, number>> | null>;
+    /**
+     * Verification hook: drive the shared glass pass so a single build can
+     * capture pass-on and pass-off frames of the same content.
+     */
+    setSharedPass(enabled: boolean, probe: boolean): void;
+}
+
+/** The native engine implementations a diagnostic run can select. */
+export type AppGlassEngine = 'core' | 'legacy';
+
+/**
+ * A layer placed above page content that still exposes the family's optical
+ * surface to whatever it contains.
+ */
+export interface AppOverlayProps {
+    children: ReactNode;
+    zIndex?: number;
+}
+
+/**
+ * Preview kit for the theme picker.
+ *
+ * The picker is the one screen that must draw a family that is *not* mounted, so
+ * it cannot read the runtime context. It reads this kit from the registry
+ * instead, which keeps the page free of any library import while still drawing
+ * the family's real materials rather than an imitation.
+ */
+export interface AppPreviewKit {
+    /** Publishes the family's optical tokens to the surfaces inside it. */
+    Scope: React.ComponentType<AppPreviewScopeProps>;
+    /** A surface drawn against a local backdrop, for a thumbnail. */
+    Panel: React.ComponentType<AppPreviewPanelProps>;
+    /**
+     * Flat material numbers for the native thumbnail renderer.
+     *
+     * Returns an empty array for a family with no optical material, which is how
+     * the picker knows to draw a solid thumbnail instead.
+     */
+    materials: (dark: boolean, variant: AppGlassPreviewVariant) => AppPreviewMaterial;
+}
+
+/** Surface roles a thumbnail can show. */
+export type AppGlassPreviewVariant = 'bar' | 'card' | 'tabBar';
+
+export interface AppPreviewScopeProps {
+    children: ReactNode;
+    dark: boolean;
+}
+
+/**
+ * Material numbers for the native thumbnail renderer.
+ *
+ * The picker hands these to a native view, so the shape is a flat number array in
+ * a fixed order: four RGBA colours, then refraction, aberration, highlight, noise,
+ * opacity and radius. Deriving them from the family's tokens is the library's
+ * job, not the page's.
+ */
+export type AppPreviewMaterial = number[];
+
+export interface AppPreviewPanelProps {
+    variant: AppGlassVariant;
+    floating?: boolean;
+    borderRadius?: number;
+    borderColor?: string;
+    style?: StyleProp<ViewStyle>;
+    contentStyle?: StyleProp<ViewStyle>;
+    children?: ReactNode;
 }
 
 /** Per-component-library adapter. One file per library; see adapters/. */
@@ -281,6 +393,19 @@ export interface AppUIAdapter {
      * remember to test separately.
      */
     optical?: AppOpticalCapability;
+    /** Native renderer diagnostics, present only with an optical engine. */
+    diagnostics?: AppOpticalDiagnostics;
+    /**
+     * Overlay layer for a bar that floats above page content.
+     *
+     * A floating overlay needs the family's optical context so controls inside it
+     * render with the right material. The glass family supplies its own; the
+     * in-flow family gets a plain absolutely-positioned passthrough, because it
+     * has no material to preserve.
+     */
+    Overlay: React.ComponentType<AppOverlayProps>;
+    /** Preview kit for the theme picker; drawn without mounting the family. */
+    preview: AppPreviewKit;
     /**
      * Content inset a floating bottom bar needs below page content.
      * 0 for libraries whose navigation bar sits in normal flow.

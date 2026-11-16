@@ -9,7 +9,7 @@ import { useDraftStore } from '@/src/stores/useDraftStore';
 import { useNetworkStore } from '@/src/stores/useNetworkStore';
 import { getCachedComments, getCachedCommentsForContent, getPageState, saveCommentPage } from '@/src/db/repositories/commentRepository';
 import { getContent } from '@/src/db/repositories/contentRepository';
-import { Icon, PageFlashList, PageFlatList, PageScaffold, Pressable, TopAppBar } from '@/src/ui';
+import { Icon, PageFlashList, PageFlatList, PageScaffold, Pressable, TopAppBar, useUIRuntime } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { readCommentAuthorFlag, type CommentAuthorIdentity } from '@/src/utils/commentAuthor';
@@ -22,7 +22,6 @@ import {
 } from '@/src/utils/commentInsights';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { FlashListRef } from '@shopify/flash-list';
-import { beginEffectiveScrollFpsSession, getGlassNativeEngine, getLiquidGlassPerformanceStats, setGlassNativeEngine, setLiquidGlassPerformanceTelemetryEnabled } from '@newhu/react-native-liquid-glass';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Modal, ScrollView, View } from 'react-native';
 import type { FlatList } from 'react-native';
@@ -183,6 +182,7 @@ function CommentScreenContent() {
     }, [contentType, id]);
     const networkStatus = useNetworkStore((state) => state.status);
     const theme = useTheme();
+    const { diagnostics } = useUIRuntime();
     const router = useRouter();
     const [contentAuthor, setContentAuthor] = useState<CommentAuthorIdentity>(() => ({
         name: routeAuthorName,
@@ -243,29 +243,29 @@ function CommentScreenContent() {
     }, [comments, perfRunId]);
 
     useEffect(() => {
-        if (!perfRunId || perfGlassEngine !== 'core') return;
-        const previousEngine = getGlassNativeEngine();
-        setGlassNativeEngine('core');
+        if (!perfRunId || perfGlassEngine !== 'core' || !diagnostics) return;
+        const previousEngine = diagnostics.getEngine();
+        diagnostics.setEngine('core');
         console.info(`[COMMENTS_PERF_ENGINE] runId=${perfRunId} active=core restored=${previousEngine}`);
-        return () => setGlassNativeEngine(previousEngine);
-    }, [perfGlassEngine, perfRunId]);
+        return () => diagnostics.setEngine(previousEngine);
+    }, [diagnostics, perfGlassEngine, perfRunId]);
 
     useEffect(() => {
-        if (!__DEV__ || !perfRunId) return;
+        if (!__DEV__ || !perfRunId || !diagnostics) return;
         beginCommentRenderDiagnostics();
-        setLiquidGlassPerformanceTelemetryEnabled(true);
-        beginEffectiveScrollFpsSession('comments');
+        diagnostics.setTelemetryEnabled(true);
+        diagnostics.beginScrollSession('comments');
         let active = true;
         let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
         let startTimer: ReturnType<typeof setTimeout> | undefined;
         console.info(`[COMMENTS_PERF_ROUTE] ${JSON.stringify({ runId: perfRunId, contentId: id ?? '', mode: perfMode || 'production-path', listEngine: perfListEngine, durationMs: perfDurationMs, networkStatus })}`);
         startTimer = setTimeout(() => {
-            void getLiquidGlassPerformanceStats().then((stats) => {
+            void diagnostics.getStats().then((stats) => {
                 if (!active || !stats) return;
                 perfNativeBaselineRef.current = stats;
                 console.info(`[COMMENTS_PERF_READY] runId=${perfRunId} at=${Date.now()}`);
                 snapshotTimer = setTimeout(() => {
-                    void getLiquidGlassPerformanceStats().then((current) => {
+                    void diagnostics.getStats().then((current) => {
                         if (!active) return;
                         const baseline = perfNativeBaselineRef.current;
                         const delta = current && baseline
@@ -276,7 +276,7 @@ function CommentScreenContent() {
                             : current;
                         console.info(`[COMMENTS_PERF_NATIVE_DELTA] ${JSON.stringify({ runId: perfRunId, ...summarizeCommentPerfNativeStats(delta ?? {}) })}`);
                         console.info(`[COMMENTS_RENDER_DIAGNOSTICS] ${JSON.stringify({ runId: perfRunId, ...snapshotCommentRenderDiagnostics() })}`);
-                        setLiquidGlassPerformanceTelemetryEnabled(false);
+                        diagnostics.setTelemetryEnabled(false);
                     });
                 }, perfDurationMs);
             });
@@ -285,9 +285,9 @@ function CommentScreenContent() {
             active = false;
             if (startTimer) clearTimeout(startTimer);
             if (snapshotTimer) clearTimeout(snapshotTimer);
-            setLiquidGlassPerformanceTelemetryEnabled(false);
+            diagnostics.setTelemetryEnabled(false);
         };
-    }, [id, networkStatus, perfDurationMs, perfListEngine, perfMode, perfRunId]);
+    }, [diagnostics, id, networkStatus, perfDurationMs, perfListEngine, perfMode, perfRunId]);
 
     useEffect(() => {
         let active = true;
