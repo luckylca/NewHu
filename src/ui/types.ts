@@ -203,6 +203,14 @@ export interface AppTheme {
     layout: AppThemeLayout;
     spacing: AppThemeSpacing;
     radius: AppThemeRadius;
+    /**
+     * The library's own theme object, already adjusted for the chosen backdrop.
+     *
+     * The application never reads it: it is carried here so the adapter can hand
+     * it to the library's provider instead of letting the provider rebuild a
+     * theme from `mode` alone and lose the wallpaper adjustment.
+     */
+    library?: unknown;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +221,18 @@ export interface AppUIProviderProps {
     theme: AppThemeName;
     mode: 'light' | 'dark' | 'system';
     reducedMotion?: boolean;
+    /**
+     * The resolved theme, handed to the library so it does not rebuild its own.
+     *
+     * The application decides whether a wallpaper is present and adjusts surface
+     * roles accordingly. A library provider given only `mode` would call its own
+     * resolver, discard that adjustment, and paint opaque surfaces over the
+     * wallpaper — the theme would disagree with the scene the app just chose.
+     *
+     * Typed as `unknown` here because the contract must not name a library type;
+     * each adapter narrows it through its own library's exported type.
+     */
+    libraryTheme?: unknown;
     children: ReactNode;
 }
 

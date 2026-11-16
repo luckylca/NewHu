@@ -47,8 +47,17 @@ export function AppUIHost({
             // Bind to a local: a member expression like <adapter.Provider> is a
             // fresh component type each render and would remount the whole tree.
             const FamilyProvider = adapter.Provider;
+            // Only the active family receives the resolved theme. An inactive one
+            // resolves its own default and renders nothing, so it must not be
+            // handed a theme derived from another library's components.
+            const libraryTheme = adapter.name === runtime.themeName ? runtime.theme.library : undefined;
             return (
-                <FamilyProvider theme={adapter.name} mode={mode} reducedMotion={reducedMotion}>
+                <FamilyProvider
+                    theme={adapter.name}
+                    mode={mode}
+                    reducedMotion={reducedMotion}
+                    libraryTheme={libraryTheme}
+                >
                     {inner}
                 </FamilyProvider>
             );

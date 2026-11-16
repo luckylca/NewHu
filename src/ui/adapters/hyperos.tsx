@@ -173,9 +173,36 @@ const components: AppComponentSet = {
     FeedPage,
 };
 
-function Provider({ mode, reducedMotion, children }: AppUIProviderProps) {
+/**
+ * Narrow the contract's opaque theme slot to this library's type.
+ *
+ * The shared contract cannot name a library type, so the slot is `unknown`. A
+ * runtime shape check keeps the narrowing honest instead of asserting.
+ */
+function isHyperTheme(value: unknown): value is HyperUI.HyperTheme {
+    if (typeof value !== 'object' || value === null) return false;
+    const candidate = value as Record<string, unknown>;
     return (
-        <HyperUI.HyperUIProvider mode={mode} reducedMotion={reducedMotion}>
+        typeof candidate.name === 'string' &&
+        typeof candidate.dark === 'boolean' &&
+        typeof candidate.colors === 'object' &&
+        candidate.colors !== null
+    );
+}
+
+function Provider({ mode, reducedMotion, children, libraryTheme }: AppUIProviderProps) {
+    // Hand the library the theme the application already resolved.
+    //
+    // Passing only `mode` made `HyperUIProvider` call `resolveHyperTheme` itself,
+    // which knows nothing about the chosen wallpaper: page surfaces stayed
+    // opaque and covered the backdrop the app had just painted. Rebuilding the
+    // same object here keeps one source of truth without naming the type in the
+    // shared contract.
+    const resolved = isHyperTheme(libraryTheme)
+        ? libraryTheme
+        : HyperUI.resolveHyperTheme(mode === 'dark');
+    return (
+        <HyperUI.HyperUIProvider mode={mode} reducedMotion={reducedMotion} value={resolved}>
             {children}
         </HyperUI.HyperUIProvider>
     );
@@ -206,12 +233,12 @@ export function resolveTheme(name: AppThemeName, dark: boolean, hasBackdrop: boo
     };
     // A user wallpaper replaces the opaque page surfaces with the theme's
     // translucent backdrop palette, exactly as the library defines it.
+    const presentedTheme = hasBackdrop ? HyperUI.applyBackdropPresentation(theme, true) : theme;
     if (hasBackdrop) {
-        const presented = HyperUI.applyBackdropPresentation(theme, true);
-        colors.background = presented.colors.background;
-        colors.surface = presented.colors.surface;
-        colors.surfaceContainer = presented.colors.surfaceContainer;
-        colors.surfaceContainerHigh = presented.colors.surfaceContainerHigh;
+        colors.background = presentedTheme.colors.background;
+        colors.surface = presentedTheme.colors.surface;
+        colors.surfaceContainer = presentedTheme.colors.surfaceContainer;
+        colors.surfaceContainerHigh = presentedTheme.colors.surfaceContainerHigh;
     }
     void blurLevel;
     const spacing: AppThemeSpacing = {
@@ -237,7 +264,9 @@ export function resolveTheme(name: AppThemeName, dark: boolean, hasBackdrop: boo
         bottomNavigationStyle: theme.presentation.bottomNavigation.style,
         pageBackgroundTransparent: theme.presentation.page.background === 'transparent',
     };
-    return { name, dark, colors, metrics, layout, spacing, radius: radiusScale };
+    // `presentedTheme` is the library object *after* the backdrop adjustment, so
+    // the provider receives the same surfaces these colours came from.
+    return { name, dark, colors, metrics, layout, spacing, radius: radiusScale, library: presentedTheme };
 }
 
 /**

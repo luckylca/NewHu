@@ -170,9 +170,32 @@ const components: AppComponentSet = {
  * the theme + motion scope here; AppBackground mounts the material provider
  * because only the application knows the wallpaper and ambient scene.
  */
-function Provider({ mode, reducedMotion, children }: AppUIProviderProps) {
+/**
+ * Narrow the contract's opaque theme slot to this library's type.
+ *
+ * The shared contract cannot name a library type, so the slot is `unknown`. A
+ * runtime shape check keeps the narrowing honest instead of asserting.
+ */
+function isLiquidGlassTheme(value: unknown): value is GlassUI.LiquidGlassTheme {
+    if (typeof value !== 'object' || value === null) return false;
+    const candidate = value as Record<string, unknown>;
     return (
-        <GlassUI.LiquidGlassThemeProvider mode={mode} reducedMotion={reducedMotion}>
+        typeof candidate.name === 'string' &&
+        typeof candidate.dark === 'boolean' &&
+        typeof candidate.colors === 'object' &&
+        candidate.colors !== null
+    );
+}
+
+function Provider({ mode, reducedMotion, children, libraryTheme }: AppUIProviderProps) {
+    // Hand the library the theme that already accounts for the chosen backdrop.
+    // Passing only `mode` let the provider resolve its own theme and discard the
+    // adjustment, so the mounted theme disagreed with the painted scene.
+    const resolved = isLiquidGlassTheme(libraryTheme)
+        ? libraryTheme
+        : (mode === 'dark' ? GlassUI.liquidGlassDarkTheme : GlassUI.liquidGlassLightTheme);
+    return (
+        <GlassUI.LiquidGlassThemeProvider mode={mode} reducedMotion={reducedMotion} value={resolved}>
             {children}
         </GlassUI.LiquidGlassThemeProvider>
     );
@@ -220,7 +243,9 @@ export function resolveTheme(name: AppThemeName, dark: boolean, hasBackdrop: boo
         bottomNavigationStyle: presented.presentation.bottomNavigation.style,
         pageBackgroundTransparent: presented.presentation.page.background === 'transparent',
     };
-    return { name, dark, colors, metrics, layout, spacing, radius: radiusScale };
+    // Carry the library object the colours above were derived from, so the
+    // provider does not re-resolve from `mode` and drop the backdrop adjustment.
+    return { name, dark, colors, metrics, layout, spacing, radius: radiusScale, library: presented };
 }
 
 /** The theme's own optical token tree, for the material recorder. */
