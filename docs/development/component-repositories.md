@@ -61,3 +61,15 @@ Raw experiment captures were removed during the 2026-11-16 cleanup. Compact repo
 - Component unit tests run in their own repositories via `npm run components:check` from the app root.
 - `npm run check` runs component checks, app typecheck/lint/unit tests and performance gates.
 - Device visual/performance changes need the existing real-device acceptance process. Repository migration itself does not claim a visual or performance improvement.
+
+### Migration acceptance (2026-11-16)
+
+- Both original extracted source trees matched the checkpoint's subtree hashes before refactoring the build interfaces.
+- npm ci installed the app dependencies and generated both package exports. Legacy native patches applied successfully.
+- npm run check passed: 3 Glass tests, 5 Hyper UI tests, 157 app tests, 10 Python gates; TypeScript passed, ESLint completed without errors.
+- A fresh superproject checkout initialized the two pinned local submodules successfully. App imports resolve to the actual local component directories.
+- A clean standalone Glass clone under /tmp built :liquidglass-core:assembleDebug and :app:assembleDebug without NewHu or RN dependencies (2.8 MB APK). The temporary clone/build was removed.
+- Expo Android autolinking resolved the extracted native module. Android JS export bundled 2,884 modules successfully. Temporary export was removed.
+- The old full-application rebuild worktree was removed after archiving its ignored local config/data and verifying both extracted Git history bundles. Its original branch remains.
+- A pre-existing duplicate JSX attribute in the reference fixture was removed (kept the conditional last value) to unblock application typecheck.
+- App native Release build and physical-device visual/performance tests were not rerun; this is an ownership and build-structure migration, not an optical implementation change.
