@@ -6,17 +6,33 @@ offline content, and on-device recommendation experiments.
 ## Development
 
 ```sh
-npm install
+# Checkout both pinned component repositories (local Mac setup).
+bash scripts/init-components.sh
+npm ci
 npm run android
 ```
+
+### Component repositories
+
+NewHu is the app repository. The following directories are independent Git
+repositories checked out as submodules, not copies of the application:
+
+- `project/react-native-hyper-ui`: UI, theme tokens and motion.
+- `project/react-native-liquid-glass`: native optics, React Native adapter,
+  independent Android example and renderer research branches.
+
+See [repository layout and local setup](docs/development/component-repositories.md).
+NewHu keeps its existing local `file:` package dependencies. `npm ci` builds both
+libraries in dependency order; run `npm run components:build` after changing them.
+Run `npm run components:check` for reusable-library tests.
 
 Use `npm run check` before committing: it runs typecheck, lint, the tsx tests
 and the Python performance gates. `npm run lint`, `npm run typecheck`,
 `npm test` and `npm run test:gates` still work on their own.
 
 `npm install` patches `node_modules/liquid-glass-kit` through
-`scripts/apply-native-patches.mjs`. The patches live in
-`project/react-native-liquid-glass/patches/` and are applied in order; a tree
+`scripts/apply-native-patches.mjs`. The patch implementation and patches live in the independent
+`project/react-native-liquid-glass` repository and are applied in order; a tree
 that already carries them is detected and skipped, so reinstalling on a built
 checkout is safe.
 

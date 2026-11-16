@@ -54,7 +54,3 @@ docs/performance/runs/
 docs/performance/traces/
 **/__pycache__/
 *.pyc
-project/react-native-liquid-glass/android-core/build/
-project/react-native-liquid-glass/android/build/
-project/react-native-liquid-glass/lib/commonjs/surfaceRendererPolicy.js*
-project/react-native-liquid-glass/lib/module/surfaceRendererPolicy.js*

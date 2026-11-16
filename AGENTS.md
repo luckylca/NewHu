@@ -2,6 +2,13 @@
 
 > 本文件提炼 2026 年 9–10 月 Android Liquid Glass、Settings、ThemeSet、Home、Storage、Question 的性能实验。历史报告只是特定版本证据；结论必须与当前源码和设备重新核对。
 
+## 独立组件仓库边界（2026-11-16）
+
+- NewHu 是应用仓库；`project/react-native-hyper-ui`、`project/react-native-liquid-glass` 是独立 Git Submodule，各自维护 main 和研发分支。先读 `docs/development/component-repositories.md`。
+- 引擎修改在 Glass 子仓库提交，主题组件修改在 Hyper UI 子仓库提交；在子仓库保存并推送到本地 origin 后，NewHu 才提交 gitlink。禁止再次为组件实验创建完整 NewHu 副本。
+- V2 研发分支 `feature/renderer-v2` 暂停，不替换正式主分支；历史 V2 应用集成保存在原 NewHu Git 分支。新引擎开发应使用独立 Demo。
+- 初次检出执行 `bash scripts/init-components.sh`，然后 `npm ci`；组件构建输出由 postinstall 生成，不提交 lib 或 node_modules。测试 `npm run components:check` 与 `npm run check`。
+
 ## 工程结构与不可破坏的功能
 
 - Expo / React Native：`app/` 路由，`src/` 业务，`project/react-native-hyper-ui/` 页面模板/主题组件，`project/react-native-liquid-glass/` Native Core 玻璃引擎。`modules/expo-theme-preview/`、`modules/expo-file-integrity/` 是实际引用的原生模块，不是实验废件。

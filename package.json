@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
-    "postinstall": "node scripts/apply-native-patches.mjs",
+    "postinstall": "node scripts/apply-native-patches.mjs && npm run components:build",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "android:dev": "adb reverse tcp:8081 tcp:8081 && expo start --localhost",
@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
     "test:gates": "python3 -m unittest discover -s tests/performance -p 'test_*.py'",
-    "check": "npm run typecheck && npm run lint && npm test && npm run test:gates"
+    "check": "npm run components:check && npm run typecheck && npm run lint && npm test && npm run test:gates",
+    "components:build": "npm --prefix project/react-native-liquid-glass run build && npm --prefix project/react-native-hyper-ui run build",
+    "components:check": "npm --prefix project/react-native-liquid-glass run typecheck && npm --prefix project/react-native-liquid-glass test && npm --prefix project/react-native-hyper-ui run typecheck && npm --prefix project/react-native-hyper-ui test"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

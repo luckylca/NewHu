@@ -115,7 +115,6 @@ export default function GlassReferenceParityFixture() {
                                 sampling="backdrop"
                                 samplingSource="routeScene"
                                 opticalProgress={pressMotion.progress}
-                                opticalProgressValue={interactionProgress}
                                 opticalProgressValue={interactionProfile ? interactionProgress : undefined}
                                 opticalPointX={pressMotion.pointX}
                                 opticalPointY={pressMotion.pointY}

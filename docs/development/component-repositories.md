@@ -1,0 +1,63 @@
+# Component repository layout
+
+## Ownership and local origins
+
+This migration preserves the current V1 app behavior and checkpoints the original worktree. No code is published to GitHub.
+
+| Repository | Working directory | Responsibility |
+|---|---|---|
+| NewHu | `NewHu/` | Business routes, data, native app integration, app-level diagnostics |
+| Hyper UI | `NewHu/project/react-native-hyper-ui/` | Theme families, reusable UI and motion |
+| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | Optical engine, native bridge, independent native demo, reusable renderer tests |
+
+Each component is a real separate Git repository. Its local origin is a bare repository in the sibling directory `NewHu-component-repos/` (no extra working copy). NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies.
+
+**Local portability:** the two bare repositories are essential backups and currently local-only. The URLs in .gitmodules point to this Mac. To restore on another machine, copy/restore the bare stores and run `COMPONENT_REPOS_DIR=/path/to/store bash scripts/init-components.sh`. A hosted remote may later replace each local URL, but no hosted repository has been created or pushed by this migration. Do not push the new superproject branch to GitHub until the two pinned component commits are also available from appropriate remotes.
+
+## Setup
+
+```sh
+cd NewHu
+bash scripts/init-components.sh
+npm ci
+npm run check
+```
+
+NewHu postinstall applies the Glass-owned legacy patch stack and builds Glass before Hyper UI. Library code stays in src; lib output is generated and ignored. If editing a component source, rebuild with `npm run components:build`. Metro continues consuming the React Native source exports. The Expo plugin still links Android Core from the same path.
+
+## Developing a component
+
+```sh
+cd NewHu/project/react-native-liquid-glass
+git switch main
+git switch -c feature/my-renderer-change
+# edit src/ or android-core/; run independent tests and native demo
+npm run typecheck
+npm test
+cd example/android-native
+./gradlew :liquidglass-core:assembleDebug :app:assembleDebug
+```
+
+The native demo wrapper and Gradle settings are self-contained; no NewHu application or Expo is required for the native demo. To benchmark the intended device, set ADB_SERIAL explicitly. For JS development, use the consuming NewHu root npm installation or install standalone dependencies in the library. Hyper UI can resolve the private Glass peer from its sibling checkout using `npm install --no-save --package-lock=false ../react-native-liquid-glass`.
+
+Commit and push changes to the component local origin, then explicitly update NewHu's pinned commit with `git add project/react-native-liquid-glass` and commit at NewHu root. Do not update a gitlink to a commit absent from the component origin. Review and merge changes within the component repository before changing the application's pins.
+
+## Branches and archived research
+
+- NewHu `refactor/component-repositories`: migrated app branch; original `master` unchanged.
+- NewHu `archive/pre-component-repositories`: exact pre-migration checkpoint `d2f14596268046734e006aea66bf2b08fafa8379`, including all previously uncommitted changes.
+- NewHu `work/liquid-glass-reference-parity` and `work/liquid-glass-rebuild`: original historical branches, retained.
+- Liquid Glass `main`: extracted V1 history; `feature/renderer-v2`: extracted V2 native history, original compatibility adapter in compat/, research handoff in docs/.
+- Hyper UI `main`: extracted current UI history; `feature/renderer-v2-integration`: extracted V2 integration history.
+
+V2 is paused, not promoted to production. Its original package identifiers and legacy integration are preserved on research branches; before resuming, converge on the stable package API and build an isolated Expo host/demo rather than duplicating the NewHu app. Original full integration screens/scripts remain recoverable from NewHu's historical V2 branch.
+
+## Historical data
+
+Raw experiment captures were removed during the 2026-11-16 cleanup. Compact reports/source/patches were retained in .perf-runs/retained-20261116.tar.gz; the former rebuild worktree archive and local Android setup are preserved separately under .perf-runs/ (ignored). The fixed reference checkout can be reconstructed from the pinned commit described in Glass THIRD_PARTY_NOTICES.md.
+
+## Validation
+
+- Component unit tests run in their own repositories via `npm run components:check` from the app root.
+- `npm run check` runs component checks, app typecheck/lint/unit tests and performance gates.
+- Device visual/performance changes need the existing real-device acceptance process. Repository migration itself does not claim a visual or performance improvement.
