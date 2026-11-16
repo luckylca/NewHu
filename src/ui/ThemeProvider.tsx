@@ -1,17 +1,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 import { useSettingStore } from '@/src/stores/useSettingStore';
-import { resolveAdapter, uiRegistry } from './registry';
-import {
-    hyperosAdapter,
-    hyperosHasAmbientBackdrop,
-    resolveTheme as resolveHyperosTheme,
-} from './adapters/hyperos';
-import {
-    liquidGlassAdapter,
-    liquidGlassHasAmbientBackdrop,
-    resolveTheme as resolveLiquidGlassTheme,
-} from './adapters/liquidGlass';
+import { normalizeThemeName, resolveAdapter, uiRegistry } from './registry';
 import type {
     AppComponentSet,
     AppUIAdapter,
@@ -65,18 +55,17 @@ export function useUIRuntimeValue(): UIRuntimeValue {
     const wallpaperUri = useSettingStore((state) => state.wallpaperUri);
 
     return useMemo(() => {
-        const resolvedName: AppThemeName = themeName === 'liquidGlass' ? 'liquidGlass' : 'hyperos';
+        // One source of truth: the adapter itself reports whether it supplies an
+        // ambient scene. Naming families here would mean every new visual language
+        // needed edits in this file as well as a registry entry.
+        const resolvedName: AppThemeName = normalizeThemeName(themeName);
+        const adapter = uiRegistry[resolvedName];
         const dark = followSystemTheme ? systemScheme === 'dark' : isDarkMode;
         const hasWallpaper = Boolean(wallpaperUri);
-        const ambient = resolvedName === 'liquidGlass'
-            ? liquidGlassHasAmbientBackdrop()
-            : hyperosHasAmbientBackdrop();
+        const ambient = adapter.hasAmbientBackdrop();
         const backdrop: BackdropKind = hasWallpaper ? 'userWallpaper' : ambient ? 'ambient' : 'none';
         const hasBackdrop = backdrop !== 'none';
-        const theme = resolvedName === 'liquidGlass'
-            ? resolveLiquidGlassTheme(resolvedName, dark, hasBackdrop)
-            : resolveHyperosTheme(resolvedName, dark, hasBackdrop);
-        const adapter = resolvedName === 'liquidGlass' ? liquidGlassAdapter : hyperosAdapter;
+        const theme = adapter.resolveTheme(resolvedName, dark, hasBackdrop);
         return {
             theme,
             components: adapter.components,

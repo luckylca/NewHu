@@ -1,67 +1,60 @@
 import React from 'react';
 import { UIProvider } from './ThemeProvider';
 import type { UIRuntimeValue } from './ThemeProvider';
-import { uiRegistry } from './registry';
-import type { AppMaterialScopeProps, AppUIProviderProps } from './types';
+import { uiAdapters } from './registry';
 
 /**
- * The single place the application mounts a component library.
+ * The single place the application mounts its component libraries.
  *
- * Three nodes, in this order:
+ * Both theme scopes are mounted permanently, and only *component selection*
+ * changes when the family changes. That is deliberate.
  *
- *   AppUIHost                     picks one adapter for the resolved runtime
- *     └ Adapter.Provider            theme + motion scope for that library
- *       └ UIProvider                publishes the runtime to business pages
- *         └ Adapter.MaterialScope   native scene recorder (glass) or a plain View
- *           └ application routes
+ * React destroys a subtree when the element type at a position changes, so
+ * wrapping the routes in `Adapter.Provider` — HyperOS in one theme, Liquid Glass
+ * in the other — meant every theme switch unmounted every route and rebuilt the
+ * native recorder. Measured on device: three `AppBackground` scopes unmounted and
+ * remounted on a single switch, which is exactly the page-tree reset this fixes.
  *
- * The node types come from the adapter and are never written literally, so the
- * application has no import of either library at the root. Both adapters render
- * the same two layers in the same order, so switching theme swaps two component
- * types and leaves every route subtree untouched — the "glass core must be fixed
- * before any Provider mounts" rule still holds, because the native recorder's
- * position and `providerId` are stable.
+ * The cost of always mounting both is one extra context provider: each is a
+ * theme object plus a motion flag, and each library's components read only their
+ * own. Nothing renders. The native surface recorder is *not* mounted here — it
+ * lives per route in `AppBackground`, where its position is the application's
+ * choice.
  *
- * `UIProvider` must sit *above* `MaterialScope`: the glass scope is handed the
- * application's backdrop node, and that node reads the runtime (which wallpaper,
- * which scrim) while rendering. Publishing the runtime below the scope left it
- * unreachable and crashed the first frame after a cold start.
+ * Layout:
+ *
+ *   AppUIHost                stable element types all the way down
+ *     └ UIProvider           publishes the runtime to business pages
+ *       └ Liquid Glass theme scope
+ *         └ HyperOS theme scope
+ *           └ application routes   never remounted by a theme change
  */
 export function AppUIHost({
     runtime,
     reducedMotion,
-    providerId,
-    settingsBenchCase,
     children,
 }: {
     runtime: UIRuntimeValue;
     reducedMotion: boolean;
-    providerId?: string;
-    settingsBenchCase?: string;
     children: React.ReactNode;
 }) {
-    const adapter = uiRegistry[runtime.themeName];
+    const mode = runtime.dark ? 'dark' : 'light';
 
-    const providerProps: AppUIProviderProps = {
-        theme: runtime.themeName,
-        mode: runtime.dark ? 'dark' : 'light',
-        reducedMotion,
-        children: null,
-    };
-    const scopeProps: AppMaterialScopeProps = {
-        providerId,
-        settingsBenchCase,
-        children: null,
-    };
-
-    const Provider = adapter.Provider;
-    const MaterialScope = adapter.MaterialScope;
-
-    return (
-        <Provider {...providerProps}>
-            <UIProvider value={runtime}>
-                <MaterialScope {...scopeProps}>{children}</MaterialScope>
-            </UIProvider>
-        </Provider>
+    // Fold the registered families into one nested tree. Order comes from the
+    // registry, so adding a language needs no edit here.
+    const scoped = uiAdapters.reduce<React.ReactNode>(
+        (inner, adapter) => {
+            // Bind to a local: a member expression like <adapter.Provider> is a
+            // fresh component type each render and would remount the whole tree.
+            const FamilyProvider = adapter.Provider;
+            return (
+                <FamilyProvider theme={adapter.name} mode={mode} reducedMotion={reducedMotion}>
+                    {inner}
+                </FamilyProvider>
+            );
+        },
+        children,
     );
+
+    return <UIProvider value={runtime}>{scoped}</UIProvider>;
 }

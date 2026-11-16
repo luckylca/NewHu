@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, useColorScheme } from 'react-native';
 import * as HyperUI from 'react-native-hyper-ui';
+import { ThemeBackdrop } from '@/src/components/background/ThemeBackdrop';
 import type { SharedValue } from 'react-native-reanimated';
 import type {
     AppButtonProps,
@@ -260,15 +261,31 @@ const widgets: AppWidgetSet = {
 };
 
 /**
- * HyperOS paints opaque pages, so there is no scene to record.
+ * HyperOS presents an opaque system surface, so there is nothing to record — but
+ * a user wallpaper is still the application's scene and must be painted.
  *
- * The scope still exists and still renders a flex container: the root layout
- * must not branch on which library is mounted, or a theme switch would change
- * the component tree above every route.
+ * There are two distinct things here and conflating them caused a regression:
+ * *recording* a scene for refraction (a Liquid Glass capability) and *painting*
+ * the chosen backdrop (an application concern). HyperOS has no recorder and still
+ * needs the wallpaper. Paint it as a static layer beneath the route, never inside
+ * a capture source.
+ *
+ * The scope's element structure does not depend on the theme family, so a family
+ * switch cannot change the component tree above every route.
  */
-function MaterialScope({ children }: AppMaterialScopeProps) {
-    return <View style={styles.scope}>{children}</View>;
+function MaterialScope({ children, active = true }: AppMaterialScopeProps) {
+    return (
+        <View style={styles.scope}>
+            {active ? (
+                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                    <ThemeBackdrop />
+                </View>
+            ) : null}
+            {children}
+        </View>
+    );
 }
+
 
 /**
  * Overlay layer.
@@ -335,6 +352,8 @@ export const hyperosAdapter: AppUIAdapter = {
     name: 'hyperos',
     Provider,
     MaterialScope,
+    resolveTheme,
+    hasAmbientBackdrop: hyperosHasAmbientBackdrop,
     Overlay,
     preview,
     widgets,

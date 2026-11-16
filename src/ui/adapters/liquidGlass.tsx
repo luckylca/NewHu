@@ -236,15 +236,19 @@ function useGlassTokens(): GlassUI.GlassTokens {
  * scene node. `ThemeBackdrop` is supplied by the application, which is the only
  * layer that knows which wallpaper the user picked.
  */
-function MaterialScope({ children, providerId, settingsBenchCase }: AppMaterialScopeProps) {
+function MaterialScope({ children, providerId, settingsBenchCase, active = true }: AppMaterialScopeProps) {
     const tokens = useGlassTokens();
     const theme = GlassUI.useLiquidGlassTheme();
     const reducedMotion = useReducedMotionPreference();
     const wallpaperUri = useSettingStore((state) => state.wallpaperUri);
     const revision = JSON.stringify([theme.name, theme.dark, wallpaperUri]);
+    // `active` is forwarded as a *flag*, never as a branch around `children`:
+    // returning a different element type at the children position would destroy
+    // the route tree on every switch, which is the defect this flag exists to fix.
     return (
         <GlassUI.GlassMaterialProvider
             tokens={tokens}
+            active={active}
             dark={theme.dark}
             reducedMotion={reducedMotion}
             providerId={providerId}
@@ -395,6 +399,8 @@ export const liquidGlassAdapter: AppUIAdapter = {
     name: 'liquidGlass',
     Provider,
     MaterialScope,
+    resolveTheme,
+    hasAmbientBackdrop: liquidGlassHasAmbientBackdrop,
     Overlay,
     preview,
     diagnostics,

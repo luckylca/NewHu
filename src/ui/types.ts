@@ -228,6 +228,14 @@ export interface AppMaterialScopeProps {
     providerId?: string;
     /** Diagnostic: which settings benchmark case is mounted. */
     settingsBenchCase?: string;
+    /**
+     * Whether this family is the one the application resolved.
+     *
+     * Every registered scope stays mounted so the element types above the route
+     * tree never change; an inactive scope must render its children unchanged and
+     * record nothing. A family that only has itself registered always sees `true`.
+     */
+    active?: boolean;
     children: ReactNode;
 }
 
@@ -381,6 +389,21 @@ export interface AppUIAdapter {
     name: AppThemeName;
     Provider: React.ComponentType<AppUIProviderProps>;
     MaterialScope: React.ComponentType<AppMaterialScopeProps>;
+    /**
+     * Build the semantic theme for this family.
+     *
+     * Lives on the adapter so the runtime can resolve a theme without naming a
+     * library. `hasBackdrop` is the application's decision — a wallpaper, an
+     * ambient scene, or neither — and each family interprets it in its own terms.
+     */
+    resolveTheme: (name: AppThemeName, dark: boolean, hasBackdrop: boolean) => AppTheme;
+    /**
+     * Whether this family supplies a scene of its own when the user picks none.
+     *
+     * An opaque system surface returns false; a family with an ambient background
+     * returns true. The runtime asks instead of assuming.
+     */
+    hasAmbientBackdrop: () => boolean;
     components: AppComponentSet;
     widgets: AppWidgetSet;
     /** Whether this library paints real optical glass that samples the scene. */

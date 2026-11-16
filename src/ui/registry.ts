@@ -19,6 +19,18 @@ export const uiRegistry: Readonly<Record<AppThemeName, AppUIAdapter>> = Object.f
 });
 
 /**
+ * Every registered family, in a fixed order.
+ *
+ * The host and the route background mount one scope per entry so that no element
+ * type above the route tree ever changes when the family does. Iterating the
+ * registry — rather than naming families at each call site — means a third
+ * language is one entry here and nothing else.
+ */
+export const uiAdapters: readonly AppUIAdapter[] = Object.freeze(
+    APP_THEME_NAMES.map((name) => uiRegistry[name]),
+);
+
+/**
  * Resolve a theme family, defaulting to HyperOS.
  *
  * Takes an untrusted value: persisted settings can name a family this build no
