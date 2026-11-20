@@ -76,7 +76,7 @@ export default function GlassReferenceParityFixture() {
                 refractionHeight: 12,
                 refractionAmount: -24,
                 saturation: 1.5,
-                chromaticAberration: 1,
+                chromaticAberration: 0,
                 highlightAlpha: 0.5,
                 highlightWidth: 0.5,
                 highlightAngle: 45,

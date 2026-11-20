@@ -28,6 +28,11 @@ PRESETS = {
 SOURCE_FILES = (
     "app/dev/glass-reference-parity.tsx",
     "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceParityGlassShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceBackdropBlurShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/rendering/GlassSurfaceRenderer.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/optics/GlassOpticsShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/optics/GlassUniformBinder.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/GlassViewController.kt",
     "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/internal/GlassViewRenderer.kt",
     "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/geometry/G2RoundedRectangle.kt",
     "project/react-native-liquid-glass/src/GlassSurface.tsx",
@@ -59,6 +64,7 @@ def main() -> None:
     parser.add_argument("--profile", choices=("button", "toggle", "slider", "tab"))
     parser.add_argument("--progress", type=float, default=0.0)
     parser.add_argument("--highlight", choices=("default", "ambient", "plain"), default="default")
+    parser.add_argument("--pass", dest="capture_pass", choices=("0", "1", "2"), default="0")
     parser.add_argument("--package", default="com.anonymous.NewHu")
     parser.add_argument("--activity", default="com.anonymous.NewHu/.MainActivity")
     parser.add_argument("--settle-seconds", type=float, default=4.5)
@@ -127,6 +133,7 @@ def main() -> None:
         adb("shell", "am", "force-stop", args.package)
         uri = (f"newhu://dev/glass-reference-parity?preset={preset}"
                f"&highlight={args.highlight}&progress={args.progress}"
+               f"&pass={args.capture_pass}"
                + (f"&profile={args.profile}" if args.profile else ""))
         adb(
             "shell", "am", "start", "-W", "-n", args.activity,
@@ -216,6 +223,10 @@ def main() -> None:
         "fixtureInteractionProfile": args.profile,
         "fixtureProgress": args.progress,
         "fixtureHighlight": args.highlight,
+        "fixturePass": args.capture_pass,
+        "fixtureNativeEngine": "core",
+        "fixtureBlurRadiusDp": 2,
+        "fixtureChromaticAberration": 0,
         "capture": "explicit serial; cold start; verify Intent; wait for backdrop control and optical sample; ICC-preserving crop",
         "readiness": {
             "maxAdditionalWaitSeconds": args.ready_timeout_seconds,

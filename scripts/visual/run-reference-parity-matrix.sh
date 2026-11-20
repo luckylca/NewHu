@@ -19,34 +19,77 @@ for argument in "$@"; do
       echo "interaction/highlight overrides need matching WebGL reference images; use capture-reference-parity-android.py directly" >&2
       exit 2
       ;;
+    --pass|--pass=*)
+      echo "the static matrix fixes pass=0; capture other passes directly with matching references" >&2
+      exit 2
+      ;;
   esac
 done
 export PATH="${HOME}/Library/Android/sdk/platform-tools:$PATH"
-BASE="$ROOT/.perf-runs/liquid-glass-reference-parity/fixed-input/shape-matrix"
+BASE="${GLASS_REFERENCE_DIR:-$ROOT/.perf-runs/liquid-glass-reference-parity/fixed-input/shape-matrix}"
 SOURCE="$ROOT/assets/images/liquid-glass-reference-fixture.png"
 ADB_BIN="${HOME}/Library/Android/sdk/platform-tools/adb"
 cd "$ROOT"
+for shape in small long circle rect dialog capsule; do
+  if [[ ! -f "$BASE/$shape-full.png" && ! -f "$BASE/webgl-$shape.png" ]]; then
+    echo "Missing WebGL reference for $shape in $BASE; set GLASS_REFERENCE_DIR to the pinned capture directory." >&2
+    exit 3
+  fi
+done
 # Keep user's Xiaomi Eye Comfort setting intact by default. For an explicit
-# pinned-colour capture, opt in to temporarily neutralizing it and restore it
-# even if capture fails. This is a display transform, not a glass-optics defect.
+# pinned-colour capture, opt in to temporarily neutralizing it. The capture
+# also needs the physical 1440x3200/560dpi viewport so the 1440x840 fixture has
+# the same pixel geometry as WebGL. Restore all display settings on every exit.
 previous_eye_mode="$("$ADB_BIN" -s "$SERIAL" shell settings get system screen_paper_mode_enabled | tr -d '\r')"
 if [[ "$previous_eye_mode" == "1" ]]; then
   if [[ "${GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE:-0}" != "1" ]]; then
     echo "Display colour transform is active: set GLASS_CAPTURE_TEMP_DISABLE_EYE_MODE=1 for a temporarily neutralized capture (setting automatically restored)." >&2
     exit 4
   fi
-  restore_eye_mode() {
-    "$ADB_BIN" -s "$SERIAL" shell settings put system screen_paper_mode_enabled "$previous_eye_mode"
-    printf 'Restored system Eye Comfort mode to %s\n' "$previous_eye_mode"
-  }
-  trap restore_eye_mode EXIT
+fi
+size_state="$("$ADB_BIN" -s "$SERIAL" shell wm size | tr -d '\r')"
+density_state="$("$ADB_BIN" -s "$SERIAL" shell wm density | tr -d '\r')"
+physical_size="$(printf '%s\n' "$size_state" | sed -n 's/^Physical size: //p')"
+previous_size_override="$(printf '%s\n' "$size_state" | sed -n 's/^Override size: //p')"
+physical_density="$(printf '%s\n' "$density_state" | sed -n 's/^Physical density: //p')"
+previous_density_override="$(printf '%s\n' "$density_state" | sed -n 's/^Override density: //p')"
+if [[ "$physical_size" != "1440x3200" || "$physical_density" != "560" ]]; then
+  echo "Pinned fixture requires physical 1440x3200 at 560dpi; got ${physical_size:-unknown} at ${physical_density:-unknown}dpi." >&2
+  exit 4
+fi
+restore_device_state() {
+  capture_status=$?
+  trap - EXIT
+  set +e
+  restore_status=0
+  if [[ -n "$previous_size_override" ]]; then
+    "$ADB_BIN" -s "$SERIAL" shell wm size "$previous_size_override" || restore_status=$?
+  else
+    "$ADB_BIN" -s "$SERIAL" shell wm size reset || restore_status=$?
+  fi
+  if [[ -n "$previous_density_override" ]]; then
+    "$ADB_BIN" -s "$SERIAL" shell wm density "$previous_density_override" || restore_status=$?
+  else
+    "$ADB_BIN" -s "$SERIAL" shell wm density reset || restore_status=$?
+  fi
+  "$ADB_BIN" -s "$SERIAL" shell settings put system screen_paper_mode_enabled "$previous_eye_mode" || restore_status=$?
+  printf 'Restored wm size=%s, density=%s, screen_paper_mode_enabled=%s\n' \
+    "${previous_size_override:-physical}" "${previous_density_override:-physical}" "$previous_eye_mode"
+  if [[ "$restore_status" -ne 0 ]]; then
+    echo "Failed to restore one or more display settings." >&2
+    exit 1
+  fi
+  exit "$capture_status"
+}
+trap restore_device_state EXIT
+"$ADB_BIN" -s "$SERIAL" shell wm size "$physical_size"
+"$ADB_BIN" -s "$SERIAL" shell wm density "$physical_density"
+if [[ "$previous_eye_mode" == "1" ]]; then
   "$ADB_BIN" -s "$SERIAL" shell settings put system screen_paper_mode_enabled 0
   sleep 3
 fi
 python3 scripts/visual/capture-reference-parity-android.py \
-  --serial "$SERIAL" --output-dir "$DEST" "$@"
-# The reference images use the pinned upstream SHA recorded in
-# docs/engineering/liquid-glass-reference-parity.md.
+  --serial "$SERIAL" --output-dir "$DEST" --pass 0 "$@"
 for shape in small long circle rect dialog capsule; do
   [[ -f "$DEST/android-$shape.png" ]] || continue
   case "$shape" in
@@ -57,28 +100,41 @@ for shape in small long circle rect dialog capsule; do
     dialog) roi="125,105,1190,630" ;;
     capsule) roi="279,266,882,308" ;;
   esac
-  python3 scripts/visual/compare-reference.py \
-    --reference "$BASE/webgl-$shape.png" \
-    --android "$DEST/android-$shape.png" \
-    --glass-roi "$roi" \
-    --backdrop-roi "0,0,120,100" \
-    --source-backdrop "$SOURCE" \
-    --require-backdrop-match --max-backdrop-mae 1.0 \
-    --output-dir "$DEST/compare-$shape" >/dev/null
+  if [[ -f "$BASE/$shape-full.png" ]]; then
+    reference="$BASE/$shape-full.png"
+    reference_rect="0,1182,1440,840"
+  else
+    reference="$BASE/webgl-$shape.png"
+    reference_rect=""
+  fi
+  compare_args=(
+    --reference "$reference"
+    --android "$DEST/android-$shape.png"
+    --glass-roi "$roi"
+    --backdrop-roi "0,0,64,840"
+    --source-backdrop "$SOURCE"
+    --require-backdrop-match --max-backdrop-mae 1.2
+    --output-dir "$DEST/compare-$shape"
+  )
+  if [[ -n "$reference_rect" ]]; then
+    compare_args+=(--reference-rect "$reference_rect")
+  fi
+  python3 scripts/visual/compare-reference.py "${compare_args[@]}" >/dev/null
 done
 python3 - "$DEST" <<'PY'
 import json, sys
 from pathlib import Path
 root=Path(sys.argv[1])
-# These are the *measured existing baseline*, NOT pixel-perfect acceptance
-# thresholds. The pinned fixture/device must not silently regress against it.
+# Corrected static baseline: chromaticAberration=false, pass=0, and aligned
+# WebGL y=1182 / Android y=1180 crops. This is a no-regression gate, not a
+# pixel-parity acceptance threshold.
 baseline={
-    "small": (2.653075, 0.945852),
-    "long": (2.789, 0.93476),
-    "circle": (2.445, 0.94665),
-    "rect": (2.758, 0.93069),
-    "dialog": (3.572, 0.89696),
-    "capsule": (2.653, 0.93583),
+    "small": (10.227741, 0.765583),
+    "long": (8.471259, 0.802564),
+    "circle": (8.912062, 0.798654),
+    "rect": (7.025205, 0.831286),
+    "dialog": (7.751419, 0.805461),
+    "capsule": (7.384913, 0.823540),
 }
 import os
 max_mae_regression=float(os.environ.get("MAX_MAE_REGRESSION", "0.20"))
