@@ -1,4 +1,4 @@
-import { GlassTabBar, Icon, NavigationBar, useUIRuntime } from '@/src/ui';
+import { GlassTabBar, Icon, NavigationBar, RouteGlassCaptureScope, useUIRuntime } from '@/src/ui';
 import type { IconName } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -72,15 +72,17 @@ const CustomTabNav = ({ activeIndex, onIndexChange, onDoubleSelect, routes }: cu
 
     if (theme.layout.bottomNavigationStyle === 'glassTabBar') {
         return (
-            <GlassTabBar
-                items={routes.map((route) => ({ label: route.title }))}
-                selected={activeIndex}
-                bottomInset={insets.bottom}
-                shellBackgroundColor={theme.colors.surfaceContainerHigh}
-                onSelect={handleSelect}
-                onSelectFromDrag={handleDragSelect}
-                renderIcon={(_, index, selected) => renderTabIcon(index, selected)}
-            />
+            <RouteGlassCaptureScope>
+                <GlassTabBar
+                    items={routes.map((route) => ({ label: route.title }))}
+                    selected={activeIndex}
+                    bottomInset={insets.bottom}
+                    shellBackgroundColor={theme.colors.surfaceContainerHigh}
+                    onSelect={handleSelect}
+                    onSelectFromDrag={handleDragSelect}
+                    renderIcon={(_, index, selected) => renderTabIcon(index, selected)}
+                />
+            </RouteGlassCaptureScope>
         );
     }
 

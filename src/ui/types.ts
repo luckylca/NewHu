@@ -1030,6 +1030,8 @@ export interface AppWidgetSet {
     ReferenceSlider?: React.ComponentType<AppReferenceSliderProps>;
     GlassButton?: React.ComponentType<AppGlassButtonProps>;
     GlassTabBar?: React.ComponentType<AppGlassTabBarProps>;
+    /** Publishes the current route capture source to floating route chrome. */
+    RouteGlassCaptureScope?: React.ComponentType<{ children: React.ReactNode; active?: boolean }>;
     ReferenceTabBar?: React.ComponentType<AppReferenceTabBarProps>;
     FlightIcon?: React.ComponentType<AppFlightIconProps>;
     /** Semantic inset a page's scroll content needs under a floating bar. */

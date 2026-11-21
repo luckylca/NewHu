@@ -217,3 +217,9 @@ export function GlassTabBar(props: AppGlassTabBarProps) {
         />
     );
 }
+
+/** Shares the current route's capture source with fixed route chrome. */
+export function RouteGlassCaptureScope({ children, active = true }: { children: React.ReactNode; active?: boolean }) {
+    const Scope = useWidgets().RouteGlassCaptureScope;
+    return Scope ? <Scope active={active}>{children}</Scope> : <>{children}</>;
+}

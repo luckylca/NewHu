@@ -294,6 +294,7 @@ const widgets: AppWidgetSet = {
     NumberWheel: GlassUI.NumberWheel,
     GlassFab: GlassUI.GlassFab,
     GlassTabBar: GlassUI.GlassTabBar,
+    RouteGlassCaptureScope: GlassUI.RouteGlassCaptureScope,
     ReferenceSlider: GlassUI.ReferenceSlider,
     ReferenceTabBar: GlassUI.ReferenceTabBar,
     FlightIcon: GlassUI.FlightIcon,
