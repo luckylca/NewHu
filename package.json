@@ -14,7 +14,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/**/*.test.ts",
-    "test:gates": "python3 -m unittest discover -s tests/performance -p 'test_*.py'",
+    "test:gates": "python3 -m unittest discover -s tests/performance -p \"test_*.py\"",
     "check": "npm run components:check && npm run typecheck && npm run lint && npm test && npm run test:gates",
     "components:build": "npm --prefix project/react-native-liquid-glass run build && npm --prefix project/react-native-hyper-ui run build",
     "components:check": "npm --prefix project/react-native-liquid-glass run typecheck && npm --prefix project/react-native-liquid-glass test && npm --prefix project/react-native-hyper-ui run typecheck && npm --prefix project/react-native-hyper-ui test"
