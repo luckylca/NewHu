@@ -135,6 +135,7 @@ export default function GuestHomeFeed({ active = true }: { active?: boolean }) {
 
     return (
         <PageScaffold
+            active={active}
             searchAccessory={searchAccessory}
             searchAccessoryTopSpacing={MAIN_PAGE_TOP_SPACING}
             searchAccessoryBottomSpacing={theme.spacing.sm}
