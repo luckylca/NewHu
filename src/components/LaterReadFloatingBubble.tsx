@@ -1,6 +1,6 @@
 import { useStoreHydrated } from '@/src/hooks/useStoreHydrated';
 import { useLaterReadStore, type LaterReadItem } from '@/src/stores/useLaterReadStore';
-import { BottomSheet, Button, Card, Icon, Pressable } from '@/src/ui';
+import { BottomSheet, Button, Card, GlassFab, Icon, Pressable } from '@/src/ui';
 import { PressIndication, Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { usePathname, useRouter } from 'expo-router';
@@ -148,23 +148,22 @@ export function LaterReadFloatingBubble() {
                             width: BUBBLE_SIZE,
                             height: BUBBLE_SIZE,
                             borderRadius: theme.radius.full,
-                            backgroundColor: theme.colors.primary,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            shadowColor: '#000000',
-                            shadowOpacity: 0.18,
-                            shadowRadius: 16,
-                            shadowOffset: { width: 0, height: 8 },
-                            elevation: 9,
                             overflow: 'visible',
                             zIndex: 20,
                         },
                         bubbleStyle,
                     ]}
                 >
-                    <View pointerEvents="none" style={{ width: BUBBLE_SIZE, height: BUBBLE_SIZE, borderRadius: theme.radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name="bookmark-multiple-outline" size={28} color={theme.colors.onPrimary} />
-                        <PressIndication pressed={pressed} color={theme.colors.onPrimary} radius={theme.radius.full} />
+                    <View pointerEvents="none">
+                        <GlassFab size={BUBBLE_SIZE} primary interactive={false}
+                            accessibilityLabel={`稍后阅读，${items.length} 篇`} onPress={() => setPanelVisible(true)}>
+                            {(foregroundColor) => <>
+                                <Icon name="bookmark-multiple-outline" size={28} color={foregroundColor} />
+                                <PressIndication pressed={pressed} color={foregroundColor} radius={theme.radius.full} />
+                            </>}
+                        </GlassFab>
                     </View>
                     <View
                         pointerEvents="none"

@@ -297,10 +297,8 @@ export default function CommentEdit({ visible, name, contentType, contentId, rep
                                 contentContainerStyle={{ gap: theme.spacing.sm, paddingTop: theme.spacing.sm }}
                             >
                                 {COMMENT_REPLY_ASSIST_PRESETS.map((preset) => (
-                                    <Pressable
+                                    <Button
                                         key={preset.id}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={preset.label}
                                         onPress={() => addAssistText(preset.text)}
                                         style={{
                                             minHeight: 36,
@@ -308,13 +306,10 @@ export default function CommentEdit({ visible, name, contentType, contentId, rep
                                             borderRadius: theme.radius.full,
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            backgroundColor: theme.colors.secondaryContainer,
                                         }}
                                     >
-                                        <Text type="footnote1" weight="medium" color={theme.colors.onSecondaryContainer}>
-                                            {preset.label}
-                                        </Text>
-                                    </Pressable>
+                                        {preset.label}
+                                    </Button>
                                 ))}
                             </ScrollView>
                         </View>

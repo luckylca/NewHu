@@ -183,7 +183,7 @@ const QuestionScreen = () => {
     const questionHeader = React.useMemo(() => {
         if (__DEV__ && isPageRenderDiagnosticsEnabled()) recordPageRenderDiagnostic('question', 'headerRenders');
         return (
-        <View style={{ padding: 16, backgroundColor: theme.colors.surface }}>
+        <Card feedback="none" contentStyle={{ padding: 16 }}>
             <Text type="title2" weight="bold" style={{ marginBottom: 12 }}>
                 {visibleQuestionInfo?.title}
             </Text>
@@ -211,11 +211,11 @@ const QuestionScreen = () => {
                 />
             )}
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginVertical: 12, paddingVertical: 12, backgroundColor: theme.colors.secondaryContainer, borderRadius: theme.radius.tabContour }}>
+            <Card feedback="none" style={{ marginVertical: 12 }} contentStyle={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 }}>
                 {renderStats('关注者', visibleQuestionInfo?.follower_count)}
                 {renderStats('浏览量', visibleQuestionInfo?.visit_count)}
                 {renderStats('回答', visibleQuestionInfo?.answer_count)}
-            </View>
+            </Card>
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                 <Text type="footnote1" color={theme.colors.onSurfaceVariantSummary}>
@@ -233,7 +233,7 @@ const QuestionScreen = () => {
                 </Card>
             ) : null}
             <Divider style={{ marginTop: 16 }} />
-        </View>
+        </Card>
         );
     }, [cookies, renderStats, router, theme.colors.onSurfaceVariantSummary, theme.colors.secondaryContainer, theme.colors.surface, theme.radius.full, theme.radius.tabContour, visibleQuestionInfo]);
 

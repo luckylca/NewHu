@@ -467,6 +467,7 @@ export interface AppButtonProps {
     onPress?: () => void;
     accessibilityLabel?: string;
     disabled?: boolean;
+    accessibilityState?: PressableProps['accessibilityState'];
     style?: ViewStyle;
     contentStyle?: ViewStyle;
     children?: ReactNode;
@@ -953,6 +954,7 @@ export interface AppGlassFabProps {
     size?: number;
     style?: ViewStyle;
     primary?: boolean;
+    interactive?: boolean;
 }
 
 /** Glass tab bar item; the glass kit renders its own selected-tab lens. */

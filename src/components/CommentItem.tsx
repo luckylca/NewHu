@@ -1,7 +1,7 @@
 import CommentText from '@/src/components/CommentText';
 import OfflineImage from '@/src/components/OfflineImage';
 import { EMOJI_URL_MAP } from '@/src/constants/emoji';
-import { Icon, Menu, Pressable, useSurfaceEnvironment, useUIRuntime } from '@/src/ui';
+import { Card, Icon, Menu, Pressable, useSurfaceEnvironment, useUIRuntime } from '@/src/ui';
 import { PressIndication, Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { notify } from '@/src/stores/useNotificationStore';
@@ -273,11 +273,10 @@ export const CommentItem = memo(function CommentItem({ item, contentAuthor, onOp
                 } : undefined]}
             >
                 {usesGlassMaterial && optical ? (
-                    <optical.Panel
-                        variant="preferencePanel"
+                    <Card
+                        feedback="none"
+                        glassVariant="preferencePanel"
                         surfaceRole="recycledCard"
-                        positioning="inFlow"
-                        sampling="local"
                         style={{
                             width: '100%',
                             borderRadius: optical.panelRadius,
@@ -287,7 +286,7 @@ export const CommentItem = memo(function CommentItem({ item, contentAuthor, onOp
                         }}
                     >
                         {commentContent}
-                    </optical.Panel>
+                    </Card>
                 ) : commentContent}
             </Pressable>
         </Swipeable>

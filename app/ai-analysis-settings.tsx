@@ -1,7 +1,7 @@
 import { fetchAiAnalysisModels } from '@/src/services/aiAnalysisService';
 import { useAiAnalysisStore } from '@/src/stores/useAiAnalysisStore';
 import { notify } from '@/src/stores/useNotificationStore';
-import { Button, Card, Input, Pressable, StaticSettingsPage, Switch } from '@/src/ui';
+import { Button, Card, Input, StaticSettingsPage, Switch } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { router } from 'expo-router';
@@ -105,10 +105,10 @@ export default function AiAnalysisSettingsScreen() {
                                 {models.map((item) => {
                                     const selected = item === model;
                                     return (
-                                        <Pressable
+                                        <Button
                                             key={item}
-                                            accessibilityRole="button"
                                             accessibilityState={{ selected }}
+                                            type={selected ? 'primary' : 'default'}
                                             onPress={() => setModel(item)}
                                             style={{
                                                 maxWidth: '100%',
@@ -116,7 +116,6 @@ export default function AiAnalysisSettingsScreen() {
                                                 justifyContent: 'center',
                                                 paddingHorizontal: theme.spacing.md,
                                                 borderRadius: theme.radius.full,
-                                                backgroundColor: selected ? theme.colors.primary : theme.colors.secondaryVariant,
                                             }}
                                         >
                                             <Text
@@ -127,7 +126,7 @@ export default function AiAnalysisSettingsScreen() {
                                             >
                                                 {item}
                                             </Text>
-                                        </Pressable>
+                                        </Button>
                                     );
                                 })}
                             </View>

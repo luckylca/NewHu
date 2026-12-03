@@ -4,7 +4,7 @@ import type { CommentQualityResult } from '@/src/utils/commentQuality';
 import type { AiAnalysisMetric, AiAnalysisResult } from '@/src/services/aiAnalysisCore';
 import { useAiAnalysisStore } from '@/src/stores/useAiAnalysisStore';
 import { useNetworkStore } from '@/src/stores/useNetworkStore';
-import { Button, BottomSheet, Card, Icon, Pressable, ProgressIndicator } from '@/src/ui';
+import { Button, BottomSheet, Card, GlassFab, Icon, ProgressIndicator } from '@/src/ui';
 import { getBadgeColorsByIndex } from '@/src/ui/badgePalette';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
@@ -114,36 +114,23 @@ export function ContentAiAnalysisLauncher({
 
     return (
         <>
-            <Pressable
-                accessibilityRole="button"
+            <GlassFab
                 accessibilityLabel="打开 AI 分析"
                 onPress={open}
-                indicationRadius={26}
+                size={52}
+                primary
                 style={{
                     position: 'absolute',
                     right: 18,
                     bottom: 88,
-                    width: 52,
-                    height: 52,
-                    borderRadius: 26,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: theme.colors.primary,
-                    borderWidth: 2,
-                    borderColor: theme.colors.onPrimary,
-                    shadowColor: '#000000',
-                    shadowOpacity: theme.dark ? 0.35 : 0.18,
-                    shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 4 },
-                    elevation: 8,
                     zIndex: 30,
                 }}
             >
-                <Icon name="robot-outline" size={23} color={theme.colors.onPrimary} />
-                <Text type="footnote2" weight="bold" color={theme.colors.onPrimary} style={{ marginTop: -1 }}>
-                    AI
-                </Text>
-            </Pressable>
+                {(foregroundColor) => <>
+                    <Icon name="robot-outline" size={23} color={foregroundColor} />
+                    <Text type="footnote2" weight="bold" color={foregroundColor} style={{ marginTop: -1 }}>AI</Text>
+                </>}
+            </GlassFab>
 
             <BottomSheet
                 visible={visible}

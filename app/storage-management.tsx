@@ -361,11 +361,13 @@ export default function StorageManagementScreen() {
         <Overlay zIndex={20}>
             <Animated.View
                 pointerEvents={managing ? 'auto' : 'none'}
-                style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20, padding: theme.spacing.lg, paddingBottom: theme.spacing.xl, backgroundColor: theme.colors.background, borderTopWidth: 1, borderTopColor: theme.colors.dividerLine }, actionBarStyle]}
+                style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 20 }, actionBarStyle]}
             >
+                <Card feedback="none" contentStyle={{ padding: theme.spacing.lg, paddingBottom: theme.spacing.xl }}>
                 <Button type="primary" disabled={selected.size === 0 || deleting} onPress={() => setConfirmVisible(true)}>
                     {selected.size > 0 ? `删除 ${selected.size} 篇 · ${formatBytes(selectedBytes)}` : '选择要删除的内容'}
                 </Button>
+                </Card>
             </Animated.View>
         </Overlay>
         </View>
@@ -459,7 +461,7 @@ const StorageTypeRow = memo(function StorageTypeRow({ icon, color, title, summar
     );
 });
 
-const OfflineItemRow = memo(function OfflineItemRow({ item, checked, managing, first, last, onPress }: {
+const OfflineItemRow = memo(function OfflineItemRow({ item, checked, managing, last, onPress }: {
     item: OfflineCacheListItem;
     checked: boolean;
     managing: boolean;
@@ -471,14 +473,7 @@ const OfflineItemRow = memo(function OfflineItemRow({ item, checked, managing, f
     const commentText = item.rootCommentMode === 'none' ? '无评论' : `${item.commentCount} 条评论`;
     const key = `${item.contentType}:${item.contentId}`;
     return (
-        <View style={{
-            backgroundColor: theme.colors.surfaceContainer,
-            borderTopLeftRadius: first ? theme.radius.component : 0,
-            borderTopRightRadius: first ? theme.radius.component : 0,
-            borderBottomLeftRadius: last ? theme.radius.component : 0,
-            borderBottomRightRadius: last ? theme.radius.component : 0,
-            overflow: first || last ? 'hidden' : 'visible',
-        }}>
+        <Card feedback="none" surfaceRole="recycledCard" style={{ marginBottom: last ? 0 : 4 }}>
             <Pressable
                 accessibilityRole={managing ? 'checkbox' : 'button'}
                 accessibilityState={managing ? { checked } : undefined}
@@ -505,7 +500,7 @@ const OfflineItemRow = memo(function OfflineItemRow({ item, checked, managing, f
                 </View>
             </Pressable>
             {!last ? <Divider style={{ marginLeft: 18 }} /> : null}
-        </View>
+        </Card>
     );
 }, (previous, next) => (
     previous.item === next.item

@@ -499,10 +499,9 @@ mark[data-kind="note"] { background: ${annotationVisual('note', theme.dark).back
             />
 
             {selection ? (
-                <View style={[
+                <Card feedback="none" contentStyle={[
                     styles.selectionBar,
                     {
-                        backgroundColor: theme.colors.surfaceContainer,
                         borderTopColor: theme.colors.secondaryContainer,
                     },
                 ]}>
@@ -537,13 +536,13 @@ mark[data-kind="note"] { background: ${annotationVisual('note', theme.dark).back
                             笔记
                         </Button>
                     </View>
-                </View>
+                </Card>
             ) : (
-                <View style={[styles.hintBar, { backgroundColor: theme.colors.surfaceContainer }]}>
+                <Card feedback="none" contentStyle={styles.hintBar}>
                     <Text type="body2" color={theme.colors.onSurfaceVariantSummary}>
                         长按正文并拖动选区，可划线、摘录或添加笔记
                     </Text>
-                </View>
+                </Card>
             )}
 
             <Dialog

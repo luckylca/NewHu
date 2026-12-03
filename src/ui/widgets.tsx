@@ -97,15 +97,15 @@ export function GlassButton(props: AppGlassButtonProps) {
  * with no floating glass material to sample.
  */
 export function GlassFab(props: AppGlassFabProps) {
-    const widgets = useWidgets();
+    const { widgets, theme } = useUIRuntime();
     if (widgets.GlassFab) {
         const Component = widgets.GlassFab;
         return <Component {...props} />;
     }
     const { children, accessibilityLabel, onPress, style, size = 56 } = props;
-    const label = typeof children === 'function' ? children('') : children;
+    const label = typeof children === 'function' ? children(theme.colors.onPrimary) : children;
     return (
-        <View style={style}>
+        <View style={style} pointerEvents={props.interactive === false ? 'none' : undefined}>
             <Button
                 type="primary"
                 onPress={onPress}

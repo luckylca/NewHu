@@ -15,7 +15,7 @@ import {
     type LaterReadSortMode,
 } from '@/src/stores/useLaterReadStore';
 import { notify } from '@/src/stores/useNotificationStore';
-import { Button, Icon, PageContent, PageFlatList, PageScaffold, Pressable, TopAppBar } from '@/src/ui';
+import { Button, Card, Icon, PageContent, PageFlatList, PageScaffold, Pressable, TopAppBar } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import {
@@ -312,15 +312,15 @@ export default function LaterReadManagementScreen() {
                     />
 
                     {selectionMode ? (
-                        <View style={{
+                        <Card feedback="none" style={{
                             position: 'absolute',
                             left: 0,
                             right: 0,
                             bottom: 0,
+                        }} contentStyle={{
                             paddingHorizontal: theme.spacing.lg,
                             paddingTop: theme.spacing.sm,
                             paddingBottom: theme.spacing.lg,
-                            backgroundColor: theme.colors.surface,
                             borderTopWidth: 1,
                             borderTopColor: theme.colors.dividerLine,
                         }}>
@@ -350,7 +350,7 @@ export default function LaterReadManagementScreen() {
                                     移除
                                 </Button>
                             </View>
-                        </View>
+                        </Card>
                     ) : null}
                 </>
             )}
