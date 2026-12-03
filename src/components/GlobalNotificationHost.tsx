@@ -1,14 +1,10 @@
-import { Snackbar } from '@/src/ui';
+import { Toast } from '@/src/ui';
 import { useNotificationStore } from '@/src/stores/useNotificationStore';
 import React, { useEffect } from 'react';
-import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function GlobalNotificationHost() {
     const current = useNotificationStore((state) => state.current);
     const dismiss = useNotificationStore((state) => state.dismiss);
-    const insets = useSafeAreaInsets();
-    const { height } = useWindowDimensions();
 
     useEffect(() => {
         if (!current) return;
@@ -17,17 +13,17 @@ export function GlobalNotificationHost() {
     }, [current, dismiss]);
 
     return (
-        <Snackbar
+        <Toast
             visible={Boolean(current)}
             message={current?.message ?? ''}
+            tone={current?.tone}
             actionLabel={current?.actionLabel}
             onAction={() => {
                 current?.onAction?.();
                 dismiss();
             }}
-            withDismissAction
+            withDismissAction={Boolean(current?.actionLabel)}
             onDismiss={dismiss}
-            bottomInset={insets.bottom + height * 0.08}
         />
     );
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 export type NotificationOptions = {
     message: string;
+    tone?: 'info' | 'success' | 'error';
     duration?: number;
     actionLabel?: string;
     onAction?: () => void;

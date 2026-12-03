@@ -34,6 +34,7 @@ import type {
     AppSegmentedControlProps,
     AppSliderProps,
     AppSnackbarProps,
+    AppToastProps,
     AppSwitchProps,
     AppTextProps,
     AppTheme,
@@ -99,6 +100,7 @@ const Dialog = (props: AppDialogProps) => <HyperUI.Dialog {...props} />;
 const BottomSheet = (props: AppBottomSheetProps) => <HyperUI.BottomSheet {...props} />;
 const Menu = (props: AppMenuProps) => <HyperUI.Menu {...props} anchor={props.anchor ?? undefined} />;
 const Snackbar = (props: AppSnackbarProps) => <HyperUI.Snackbar {...props} />;
+const Toast = ({ tone: _tone, ...props }: AppToastProps) => <HyperUI.Snackbar {...props} />;
 const ListRow = (props: AppListRowProps) => <HyperUI.ListRow {...props} />;
 const Input = (props: AppInputProps) => <HyperUI.Input {...props} inputProps={props.inputProps} />;
 const Text = (props: AppTextProps) => <HyperUI.Text {...props} />;
@@ -156,6 +158,7 @@ const components: AppComponentSet = {
     BottomSheet,
     Menu,
     Snackbar,
+    Toast,
     ListRow,
     Input,
     Text,

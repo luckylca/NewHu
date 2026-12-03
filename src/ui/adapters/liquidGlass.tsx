@@ -41,6 +41,7 @@ import type {
     AppSegmentedControlProps,
     AppSliderProps,
     AppSnackbarProps,
+    AppToastProps,
     AppSwitchProps,
     AppTextProps,
     AppTheme,
@@ -98,6 +99,7 @@ const Dialog = (props: AppDialogProps) => <GlassUI.Dialog {...props} />;
 const BottomSheet = (props: AppBottomSheetProps) => <GlassUI.BottomSheet {...props} />;
 const Menu = (props: AppMenuProps) => <GlassUI.Menu {...props} anchor={props.anchor ?? undefined} />;
 const Snackbar = (props: AppSnackbarProps) => <GlassUI.Snackbar {...props} />;
+const Toast = (props: AppToastProps) => <GlassUI.Toast {...props} />;
 const ListRow = (props: AppListRowProps) => <GlassUI.ListRow {...props} />;
 const Input = (props: AppInputProps) => <GlassUI.Input {...props} inputProps={props.inputProps} />;
 const Text = (props: AppTextProps) => <GlassUI.Text {...props} />;
@@ -147,6 +149,7 @@ const components: AppComponentSet = {
     BottomSheet,
     Menu,
     Snackbar,
+    Toast,
     ListRow,
     Input,
     Text,

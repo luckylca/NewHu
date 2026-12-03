@@ -667,6 +667,10 @@ export interface AppSnackbarProps {
     bottomInset?: number;
 }
 
+export interface AppToastProps extends AppSnackbarProps {
+    tone?: 'info' | 'success' | 'error';
+}
+
 export interface AppListRowProps {
     title?: string;
     summary?: string;
@@ -1066,6 +1070,7 @@ export interface AppComponentSet {
     BottomSheet: React.ComponentType<AppBottomSheetProps>;
     Menu: React.ComponentType<AppMenuProps>;
     Snackbar: React.ComponentType<AppSnackbarProps>;
+    Toast: React.ComponentType<AppToastProps>;
     ListRow: React.ComponentType<AppListRowProps>;
     Input: React.ComponentType<AppInputProps>;
     Text: React.ComponentType<AppTextProps>;

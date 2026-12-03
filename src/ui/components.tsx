@@ -27,6 +27,7 @@ import type {
     AppSegmentedControlProps,
     AppSliderProps,
     AppSnackbarProps,
+    AppToastProps,
     AppSwitchProps,
     AppTextProps,
     AppTopAppBarProps,
@@ -112,6 +113,11 @@ export function Menu(props: AppMenuProps) {
 
 export function Snackbar(props: AppSnackbarProps) {
     const Component = useComponents().Snackbar;
+    return <Component {...props} />;
+}
+
+export function Toast(props: AppToastProps) {
+    const Component = useComponents().Toast;
     return <Component {...props} />;
 }
 

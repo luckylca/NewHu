@@ -84,10 +84,10 @@ const ThemeSetScreen = () => {
             const previousUri = wallpaperUri;
             setWallpaperUri(target.uri);
             removeStoredWallpaper(previousUri);
-            notify('壁纸已应用');
+            notify({ message: '壁纸已应用', tone: 'success' });
         } catch (error) {
             console.error('导入壁纸失败', error);
-            notify('导入失败，请换一张图片重试');
+            notify({ message: '导入失败，请换一张图片重试', tone: 'error' });
         } finally {
             setIsPicking(false);
         }
@@ -96,7 +96,7 @@ const ThemeSetScreen = () => {
     const clearWallpaper = useCallback(() => {
         removeStoredWallpaper(wallpaperUri);
         setWallpaperUri(null);
-        notify('已恢复默认背景');
+        notify({ message: '已恢复默认背景', tone: 'success' });
     }, [removeStoredWallpaper, setWallpaperUri, wallpaperUri]);
 
     const sections = useMemo(() => [

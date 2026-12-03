@@ -65,6 +65,7 @@ export type {
     AppSettingsSectionProps,
     AppSliderProps,
     AppSnackbarProps,
+    AppToastProps,
     AppStaticSettingsPageProps,
     AppSwitchProps,
     AppTextProps,
