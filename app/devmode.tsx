@@ -27,8 +27,8 @@ export default function AdvancedSettingsScreen() {
                     />
                     <Divider style={{ marginLeft: 56 }} />
                     <ListRow
-                        title="Liquid Glass 光学调试"
-                        summary="用文字、网格与直线验证真实背景位移"
+                        title="玻璃游乐场"
+                        summary="拖动、缩放与旋转玻璃，实时调节光学参数"
                         icon={<Icon name="eyedropper-variant" size={24} color={theme.colors.primary} />}
                         trailing={<Icon name="chevron-right" size={22} color={theme.colors.onSurfaceVariantActions} />}
                         onPress={() => router.push('/dev/glass-lens')}
@@ -48,17 +48,6 @@ export default function AdvancedSettingsScreen() {
                         icon={<Icon name="blur" size={24} color={theme.colors.primary} />}
                         trailing={<Icon name="chevron-right" size={22} color={theme.colors.onSurfaceVariantActions} />}
                         onPress={() => router.push('/dev/hyper-glow')}
-                    />
-                    <Divider style={{ marginLeft: 56 }} />
-                    <ListRow
-                        title="Settings 原生运行时采样"
-                        summary="开启 native telemetry 后进入 Settings；返回时输出计数快照"
-                        icon={<Icon name="chart-timeline-variant" size={24} color={theme.colors.primary} />}
-                        trailing={<Icon name="chevron-right" size={22} color={theme.colors.onSurfaceVariantActions} />}
-                        onPress={() => router.push({
-                            pathname: '/dev/performance-benchmark',
-                            params: { case: 'settings', nativeTelemetry: '1', engine: 'core' },
-                        })}
                     />
                 </SettingsSection>
             ),

@@ -4,7 +4,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewNavigation } from 'react-native-webview';
 import { getCookieHeader } from 'expo-cookie-storage';
 import { useUserStore } from '@/src/stores/useUserStore';
-import { PageScaffold, TopAppBar } from '@/src/ui';
+import { PageContent, PageScaffold, TopAppBar } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { router } from 'expo-router';
@@ -83,13 +83,15 @@ const ZhihuLoginWebView = () => {
                     <Text type="body1" style={{ marginTop: theme.spacing.sm, color: theme.colors.onPrimary }}>{statusText}</Text>
                 </View>
             </Modal>
-            <WebView
-                source={source}
-                style={{ flex: 1 }}
-                incognito={true} // 使用隐身模式，确保不使用之前的 Cookie
-                userAgent="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.181 Mobile Safari/537.36" // 建议固定 UA
-                onNavigationStateChange={handleNavigationStateChange}
-            />
+            <PageContent style={{ flex: 1 }}>
+                <WebView
+                    source={source}
+                    style={{ flex: 1 }}
+                    incognito={true} // 使用隐身模式，确保不使用之前的 Cookie
+                    userAgent="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.181 Mobile Safari/537.36" // 建议固定 UA
+                    onNavigationStateChange={handleNavigationStateChange}
+                />
+            </PageContent>
         </PageScaffold>
     );
 };
