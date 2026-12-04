@@ -1,7 +1,7 @@
 import { ThemeBackdrop } from '@/src/components/background/ThemeBackdrop';
 import { notify } from '@/src/stores/useNotificationStore';
 import { useTheme } from '@/src/ui/theme';
-import { GlassButton, GlassOverlay, GlassPlayground, LiquidGlassProvider } from 'react-native-liquid-glass';
+import { GlassButton, GlassOverlay, GlassPlayground, LiquidGlassProvider } from '@luckylca/react-native-liquid-glass';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';

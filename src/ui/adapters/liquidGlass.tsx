@@ -1,5 +1,5 @@
 import React from 'react';
-import * as GlassUI from 'react-native-liquid-glass';
+import * as GlassUI from '@luckylca/react-native-liquid-glass';
 import { useReducedMotionPreference } from '@/src/hooks/useReducedMotionPreference';
 import { useSettingStore } from '@/src/stores/useSettingStore';
 import { ThemeBackdrop } from '@/src/components/background/ThemeBackdrop';
@@ -59,7 +59,7 @@ import type {
 /**
  * Liquid Glass adapter.
  *
- * Maps the application contract onto `react-native-liquid-glass`. Glass
+ * Maps the application contract onto `@luckylca/react-native-liquid-glass`. Glass
  * keeps the props that only it can honour — `samplingSource`, `glassRenderMode`,
  * `opticalBackingEnabled`, `routeBackdropCaptureEnabled`, `active` — because the
  * library implements them; the HyperOS adapter drops the same props instead of

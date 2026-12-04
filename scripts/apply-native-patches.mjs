@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../', import.meta.url));
-const manifestPath = require.resolve('react-native-liquid-glass/package.json');
+const manifestPath = require.resolve('@luckylca/react-native-liquid-glass/package.json');
 const script = path.join(path.dirname(manifestPath), 'scripts', 'apply-legacy-patches.mjs');
 const result = spawnSync(process.execPath, [script, root], { stdio: 'inherit' });
 if (result.error) throw result.error;

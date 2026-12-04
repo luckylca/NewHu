@@ -7,8 +7,8 @@ import {
     NumberWheel, PreferenceGroup, ProgressIndicator, ReferenceTabBar,
     SearchBar, SegmentedControl, SettingsPage, Slider, Snackbar, Switch,
     Text, Toast, useTheme,
-} from 'react-native-liquid-glass';
-import type { GlassQuality } from 'react-native-liquid-glass';
+} from '@luckylca/react-native-liquid-glass';
+import type { GlassQuality } from '@luckylca/react-native-liquid-glass';
 import {
     BACKGROUND_LABELS, REFERENCE_KEYS, REFERENCE_LABELS, StageChip,
     type PreviewBackground, type ReferenceKey,

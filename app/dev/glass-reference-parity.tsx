@@ -1,5 +1,5 @@
-import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, setSharedPassProbe, useGlassPressMotion, useLiquidGlassTheme } from 'react-native-liquid-glass';
-import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from 'react-native-liquid-glass';
+import { GlassAppearanceProvider, GlassSurface, RouteGlassCaptureScope, RouteGlassCaptureSource, setGlassNativeEngine, setSharedPassEnabled, setSharedPassProbe, useGlassPressMotion, useLiquidGlassTheme } from '@luckylca/react-native-liquid-glass';
+import type { GlassReferenceHighlightStyle, GlassReferenceInteractionProfile, GlassTokens } from '@luckylca/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';

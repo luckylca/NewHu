@@ -29,7 +29,7 @@
     },
     "plugins": [
       "expo-router",
-      "react-native-liquid-glass",
+      "@luckylca/react-native-liquid-glass",
       "./plugins/withNoLegacyStoragePermissions",
       [
         "expo-splash-screen",

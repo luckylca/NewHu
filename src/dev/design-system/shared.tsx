@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ReactNode } from 'react';
 import { ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { GlassButton, Text, TopAppBar } from 'react-native-liquid-glass';
+import { GlassButton, Text, TopAppBar } from '@luckylca/react-native-liquid-glass';
 
 /**
  * Shared preview scaffolding for the Liquid Glass design-system pages.

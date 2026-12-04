@@ -8,7 +8,7 @@ The application and its two standalone UI libraries have separate hosted Git his
 |---|---|---|
 | NewHu | `NewHu/` | Business routes, data, native app integration, the UI adapter layer, app-level diagnostics |
 | Hyper UI | `NewHu/project/react-native-hyper-ui/` | `react-native-hyper-ui`: the HyperOS visual language, complete and standalone |
-| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | `react-native-liquid-glass`: the Liquid Glass visual language — controls, theme, motion — plus the optical renderer |
+| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | `@luckylca/react-native-liquid-glass`: the Liquid Glass visual language — controls, theme, motion — plus the optical renderer |
 
 Each component is a separate Git repository with its own Git metadata (a `.git` directory or a standard submodule gitfile). NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies. No extra local bare origin or duplicated working directory is needed.
 
@@ -33,13 +33,13 @@ run time through `src/ui/` and implements no visual language itself.
 
 ```
 NewHu ──> src/ui/ (adapter) ──┬──> react-native-hyper-ui
-                              └──> react-native-liquid-glass
+                              └──> @luckylca/react-native-liquid-glass
 ```
 
 Rules that keep the graph acyclic:
 
 - `react-native-hyper-ui` must never depend on, import, or re-export
-  `react-native-liquid-glass`, and vice versa. Each package's
+  `@luckylca/react-native-liquid-glass`, and vice versa. Each package's
   `tests/independence.test.ts` enforces this by scanning its own source and
   manifest.
 - There is no third shared framework package. Shared *pure* logic (a spring

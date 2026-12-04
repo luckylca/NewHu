@@ -5,7 +5,7 @@
 ## 独立组件仓库边界（2026-11-16，2026-11-17 更新为独立 npm 库）
 
 - NewHu 是应用仓库；`project/react-native-hyper-ui`、`project/react-native-liquid-glass` 是独立 Git Submodule，各自维护 main 和研发分支。先读 `docs/development/component-repositories.md`。
-- 两个子仓库现在是**完整且互相独立的 npm 组件库**：`react-native-hyper-ui` 只有 HyperOS 一种视觉语言；`react-native-liquid-glass` 是完整的 Liquid Glass 组件库（控件、主题、动效）**加**原生渲染引擎。二者的关系是对等（peer），禁止任一方 import、re-export 或依赖另一方，也禁止再建第三方"共享框架"包来重新耦合；共享的纯逻辑按设计各自复制一份。各自 `tests/independence.test.ts` 会扫描源码与 manifest 强制这一点。
+- 两个子仓库现在是**完整且互相独立的 npm 组件库**：`react-native-hyper-ui` 只有 HyperOS 一种视觉语言；`@luckylca/react-native-liquid-glass` 是完整的 Liquid Glass 组件库（控件、主题、动效）**加**原生渲染引擎。二者的关系是对等（peer），禁止任一方 import、re-export 或依赖另一方，也禁止再建第三方"共享框架"包来重新耦合；共享的纯逻辑按设计各自复制一份。各自 `tests/independence.test.ts` 会扫描源码与 manifest 强制这一点。
 - NewHu 只是消费者：`src/ui/`（`types.ts` 契约、`registry.ts`、`themeFamilies.ts`、`adapters/*`、`AppUIHost`）负责在两套库之间选择，业务代码只允许 import `@/src/ui`。禁止业务代码直接 import 包名或深入 `project/*/src`；`tsconfig` 里指向包源码的 `paths` 别名已删除，解析必须走真实包入口。
 - ColorOS 已彻底删除（不是隐藏、不是 `glass.enabled = false`）：设置库为 `version: 7`，迁移会把旧的 `coloros` 归一为 `hyperos`，hydrate 时也兜底未知值。未来的 ColorOS 必须是第三个独立包 + 一个 adapter 文件，不得塞回现有两个库。
 - 引擎修改在 Glass 子仓库提交，主题组件修改在 Hyper UI 子仓库提交；在子仓库独立提交后，NewHu 才提交 gitlink；当前无需本地 origin 或额外裸仓库，未来配置远程后再发布相应提交。禁止再次为组件实验创建完整 NewHu 副本。

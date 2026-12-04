@@ -11,8 +11,8 @@ import {
     liquidGlassDarkTheme,
     liquidGlassLightTheme,
     useTheme,
-} from 'react-native-liquid-glass';
-import type { GlassQuality } from 'react-native-liquid-glass';
+} from '@luckylca/react-native-liquid-glass';
+import type { GlassQuality } from '@luckylca/react-native-liquid-glass';
 import { DesignSystemGallery } from './gallery';
 import { REFERENCE_STAGE_COMPONENTS } from './reference-stages';
 import {

@@ -14,7 +14,7 @@ import {
     Switch,
     Text,
     useTheme,
-} from 'react-native-liquid-glass';
+} from '@luckylca/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -27,7 +27,7 @@ import {
     useImage,
     vec,
 } from '@shopify/react-native-skia';
-import type { GlassMaterialTokens } from 'react-native-liquid-glass';
+import type { GlassMaterialTokens } from '@luckylca/react-native-liquid-glass';
 import { StageExtras, StageStateLabel } from './shared';
 
 export interface ReferenceStageProps {

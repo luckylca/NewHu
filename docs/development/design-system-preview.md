@@ -2,7 +2,7 @@
 
 `/dev/design-system` is the Liquid Glass package's consumer gallery. The page
 imports controls, primitives, theme and page templates from the public
-`react-native-liquid-glass` entry point, independently of the application's
+`@luckylca/react-native-liquid-glass` entry point, independently of the application's
 selected UI family. Product routes continue to use `src/ui`; the diagnostic
 exception is described in `component-repositories.md`.
 

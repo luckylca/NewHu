@@ -38,7 +38,7 @@ def verify_bundle(apk, android, package_root):
     for name, content in zip(data["sources"], data["sourcesContent"]):
         normalized = name.replace("\\", "/")
         marker = next((m for m in ("project/react-native-liquid-glass/",
-                                  "node_modules/react-native-liquid-glass/") if m in normalized), None)
+                                  "node_modules/@luckylca/react-native-liquid-glass/") if m in normalized), None)
         if marker is None or content is None:
             continue
         relative = normalized.split(marker, 1)[1]
@@ -101,7 +101,7 @@ def main():
 
     apk_hash = digest(args.apk)
     android = ROOT / "android" if args.host == "newhu" else GLASS / "example/android"
-    package_root = GLASS if args.host == "newhu" else GLASS / "example/node_modules/react-native-liquid-glass"
+    package_root = GLASS if args.host == "newhu" else GLASS / "example/node_modules/@luckylca/react-native-liquid-glass"
     if args.source_manifest:
         provenance = json.loads(args.source_manifest.read_text(encoding="utf-8"))
         if provenance["apk_sha256"] != apk_hash:
