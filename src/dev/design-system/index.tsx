@@ -60,7 +60,8 @@ export default function DesignSystemPreviewRoute() {
     const queryDialog = Array.isArray(params.dialog) ? params.dialog[0] : params.dialog;
     const showDialog = queryDialog === '1';
     const [dark, setDark] = useState(queryDark === '1' ? true : queryDark === '0' ? false : appTheme.dark);
-    const [background, setBackground] = useState<PreviewBackground>(() => parseBackground(params.background));
+    const [background, setBackground] = useState<PreviewBackground>(() =>
+        params.background == null && reference === 'gallery' ? 'solid' : parseBackground(params.background));
     const [quality, setQuality] = useState<GlassQuality>(
         queryQuality === 'balanced' || queryQuality === 'fallback' ? queryQuality : 'high',
     );
@@ -70,8 +71,8 @@ export default function DesignSystemPreviewRoute() {
     const previewTheme = dark ? liquidGlassDarkTheme : liquidGlassLightTheme;
 
     const openReference = useCallback((key: ReferenceKey) => {
-        router.push({ pathname: '/dev/design-system', params: { reference: key } });
-    }, []);
+        router.push({ pathname: '/dev/design-system', params: { reference: key, dark: dark ? '1' : '0', background, quality } });
+    }, [background, dark, quality]);
     const cycleBackground = useCallback(() => {
         setBackground((current) => nextBackground(current));
     }, []);
@@ -86,14 +87,14 @@ export default function DesignSystemPreviewRoute() {
     const backdropBlur = reference === 'control-center' ? 4 : undefined;
     const backdropNode = <ReferenceBackdrop background={background} dark={dark} blurRadius={backdropBlur} />;
 
-    // The pinned reference applies no app-level tint to its glass (only the
+    // Only the pinned reference applies no app-level tint (only the
     // material's own surfaceColor), while the NewHu themes paint a light/dark
     // veil over every surface. A/B on the Control Center grid measured that
     // veil as a uniform +10/255 (light) on the sampled backdrop, so reference
     // routes render with a transparent tint.
     const referenceTokens = useMemo(
-        () => ({ ...previewTheme.glass, quality, tint: { light: 'transparent', dark: 'transparent' } }),
-        [previewTheme.glass, quality],
+        () => ({ ...previewTheme.glass, quality, ...(reference === 'gallery' ? {} : { tint: { light: 'transparent', dark: 'transparent' } }) }),
+        [previewTheme.glass, quality, reference],
     );
 
     return (
@@ -128,7 +129,7 @@ export default function DesignSystemPreviewRoute() {
                                                 <StageToolbar
                                                     title={`${reference} · ${BACKGROUND_LABELS[background]}`}
                                                     subtitle={`${dark ? 'dark' : 'light'} · ${quality}`}
-                                                    onBack={() => router.replace('/dev/design-system')}
+                                                    onBack={() => router.back()}
                                                     dark={dark}
                                                     onDarkChange={setDark}
                                                     background={background}
@@ -143,22 +144,18 @@ export default function DesignSystemPreviewRoute() {
                                     </RouteGlassCaptureSource>
                                 </RouteGlassCaptureScope>
                             ) : (
-                                <RouteGlassCaptureScope>
-                                    <RouteGlassCaptureSource>
-                                        <DesignSystemGallery
-                                            dark={dark}
-                                            onDarkChange={setDark}
-                                            background={background}
-                                            onCycleBackground={cycleBackground}
-                                            quality={quality}
-                                            onQualityChange={setQuality}
-                                            reducedMotion={reducedMotion}
-                                            onReducedMotionChange={setReducedMotion}
-                                            onOpenReference={openReference}
-                                            initialDialogOpen={showDialog}
-                                        />
-                                    </RouteGlassCaptureSource>
-                                </RouteGlassCaptureScope>
+                                <DesignSystemGallery
+                                    dark={dark}
+                                    onDarkChange={setDark}
+                                    background={background}
+                                    onCycleBackground={cycleBackground}
+                                    quality={quality}
+                                    onQualityChange={setQuality}
+                                    reducedMotion={reducedMotion}
+                                    onReducedMotionChange={setReducedMotion}
+                                    onOpenReference={openReference}
+                                    initialDialogOpen={showDialog}
+                                />
                             )}
                         </View>
                     </GlassMaterialProvider>

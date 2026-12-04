@@ -1,9 +1,7 @@
 import React from 'react';
 import type { ReactNode } from 'react';
-import { ImageBackground, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@/src/ui/theme';
-import { Text } from '@/src/ui/primitives';
+import { ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { GlassButton, Text, TopAppBar } from '@newhu/react-native-liquid-glass';
 
 /**
  * Shared preview scaffolding for the Liquid Glass design-system pages.
@@ -137,44 +135,22 @@ export function StageChip({
     label,
     selected = false,
     onPress,
-    tone = 'dark',
 }: {
     label: string;
     selected?: boolean;
     onPress?: () => void;
-    tone?: 'dark' | 'light';
 }) {
-    const theme = useTheme();
     return (
-        <Pressable
-            accessibilityRole="button"
+        <GlassButton
+            size="small"
+            appearance={selected ? 'tinted' : 'surface'}
             accessibilityState={{ selected }}
             disabled={!onPress}
             onPress={onPress}
-            style={({ pressed }) => ({
-                minHeight: 34,
-                justifyContent: 'center',
-                paddingHorizontal: 11,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: selected ? theme.colors.primary : tone === 'dark' ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.2)',
-                backgroundColor: selected
-                    ? theme.colors.primary
-                    : pressed
-                        ? 'rgba(127,140,160,0.4)'
-                        : tone === 'dark'
-                            ? 'rgba(10,15,24,0.5)'
-                            : 'rgba(255,255,255,0.7)',
-            })}
+            labelFontSize={12}
         >
-            <Text
-                size={12}
-                weight="medium"
-                color={selected ? theme.colors.onPrimary : tone === 'dark' ? '#FFFFFF' : '#101820'}
-            >
-                {label}
-            </Text>
-        </Pressable>
+            {label}
+        </GlassButton>
     );
 }
 
@@ -201,22 +177,23 @@ export function StageToolbar({
     onOffsetY: (offset: number) => void;
     children?: ReactNode;
 }) {
-    const insets = useSafeAreaInsets();
     return (
-        <View pointerEvents="box-none" style={[styles.toolbar, { paddingTop: insets.top + 6 }]}>
-            <View style={styles.toolbarRow}>
-                <StageChip label="← 组件库" onPress={onBack} />
-                <StageChip label="Light" selected={!dark} onPress={() => onDarkChange(false)} />
-                <StageChip label="Dark" selected={dark} onPress={() => onDarkChange(true)} />
-                <StageChip label={BACKGROUND_LABELS[background]} onPress={onCycleBackground} />
-                <StageChip label="Y −" onPress={() => onOffsetY(offsetY - 8)} />
-                <StageChip label="Y +" onPress={() => onOffsetY(offsetY + 8)} />
-                {children}
-            </View>
-            <View style={styles.toolbarTitleRow}>
-                <Text size={12} weight="medium" color="#FFFFFF">{title}</Text>
-                {subtitle ? <Text size={11} color="rgba(255,255,255,0.72)">{subtitle}</Text> : null}
-                <Text size={11} color="rgba(255,255,255,0.72)">offset {offsetY} dp</Text>
+        <View pointerEvents="box-none">
+            <TopAppBar title="光学参考舞台" back={onBack} />
+            <View style={styles.toolbar}>
+                <View style={styles.toolbarRow}>
+                    <StageChip label="Light" selected={!dark} onPress={() => onDarkChange(false)} />
+                    <StageChip label="Dark" selected={dark} onPress={() => onDarkChange(true)} />
+                    <StageChip label={BACKGROUND_LABELS[background]} onPress={onCycleBackground} />
+                    <StageChip label="Y −" onPress={() => onOffsetY(offsetY - 8)} />
+                    <StageChip label="Y +" onPress={() => onOffsetY(offsetY + 8)} />
+                    {children}
+                </View>
+                <View style={styles.toolbarTitleRow}>
+                    <Text size={12} weight="medium" color="#FFFFFF">{title}</Text>
+                    {subtitle ? <Text size={11} color="rgba(255,255,255,0.72)">{subtitle}</Text> : null}
+                    <Text size={11} color="rgba(255,255,255,0.72)">offset {offsetY} dp</Text>
+                </View>
             </View>
         </View>
     );

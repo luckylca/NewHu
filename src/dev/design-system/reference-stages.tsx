@@ -1,20 +1,21 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import {
     Button,
+    DialogAction,
     FlightIcon,
     GlassButton,
+    GlassSurface,
     ReferenceSlider,
     ReferenceTabBar,
     Switch,
-} from '@/src/ui';
-import { Text } from '@/src/ui/primitives';
+    Text,
+    useTheme,
+} from '@newhu/react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
-import { useTheme } from '@/src/ui/theme';
-import { GlassSurface } from '@newhu/react-native-liquid-glass';
 import Svg, { Path } from 'react-native-svg';
 import {
     Blur,
@@ -68,30 +69,14 @@ function DialogReferenceAction({
     color: string;
     onPress: () => void;
 }) {
-    const scale = useSharedValue(1);
-    const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-    const animateTo = (value: number) => {
-        scale.value = withSpring(value, { damping: 18, stiffness: 420, mass: 0.5 });
-    };
     return (
-        <Pressable
-            accessibilityRole="button"
+        <DialogAction
             accessibilityLabel={label}
             onPress={onPress}
-            onPressIn={() => animateTo(0.96)}
-            onPressOut={() => animateTo(1)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, backgroundColor: fill }}
         >
-            <Animated.View style={[{
-                height: 48,
-                borderRadius: 24,
-                backgroundColor: fill,
-                alignItems: 'center',
-                justifyContent: 'center',
-            }, animatedStyle]}>
-                <Text size={16} color={color} style={{ includeFontPadding: false }}>{label}</Text>
-            </Animated.View>
-        </Pressable>
+            <Text size={16} color={color} style={{ includeFontPadding: false }}>{label}</Text>
+        </DialogAction>
     );
 }
 
