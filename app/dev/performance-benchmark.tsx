@@ -14,7 +14,7 @@ import {
     getSurfaceRendererPolicy,
     getLocalGlassTelemetry,
     setLocalGlassTelemetryEnabled,
-} from '@newhu/react-native-liquid-glass';
+} from 'react-native-liquid-glass';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text as NativeText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

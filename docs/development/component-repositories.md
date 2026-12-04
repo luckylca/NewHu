@@ -2,17 +2,17 @@
 
 ## Ownership and local Git repositories
 
-This migration preserves the current V1 app behavior and checkpoints the original worktree. No code is published to GitHub.
+The application and its two standalone UI libraries have separate hosted Git histories. Component commits are published before the application advances its submodule pins.
 
 | Repository | Working directory | Responsibility |
 |---|---|---|
 | NewHu | `NewHu/` | Business routes, data, native app integration, the UI adapter layer, app-level diagnostics |
 | Hyper UI | `NewHu/project/react-native-hyper-ui/` | `react-native-hyper-ui`: the HyperOS visual language, complete and standalone |
-| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | `@newhu/react-native-liquid-glass`: the Liquid Glass visual language — controls, theme, motion — plus the optical renderer |
+| Liquid Glass | `NewHu/project/react-native-liquid-glass/` | `react-native-liquid-glass`: the Liquid Glass visual language — controls, theme, motion — plus the optical renderer |
 
-Each component is a real separate Git repository with its own .git/ directory inside its package directory. NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies. No extra local bare origin or duplicated working directory is needed.
+Each component is a separate Git repository with its own Git metadata (a `.git` directory or a standard submodule gitfile). NewHu tracks only a gitlink, not the component files. NewHu continues to resolve both packages through local `file:project/...` dependencies. No extra local bare origin or duplicated working directory is needed.
 
-**Local portability:** both component repositories are currently local-only and have no configured origin. The URLs in .gitmodules refer to the original working repositories on this Mac, allowing another local checkout to initialize its pins from those repositories. For a local checkout at another location, use `COMPONENT_SOURCE_ROOT=/path/to/existing/NewHu bash scripts/init-components.sh`. Before sharing or cloning on another machine, configure actual hosted Git remotes, publish the required component commits and replace the local URLs in .gitmodules. Do not remove the original component .git/ directories; they hold the authoritative component histories. Git may relocate embedded submodule metadata into the parent .git/modules during submodule operations such as absorbgitdirs; this is standard Git behavior, not a duplicate repo.
+**Hosted repositories:** [Hyper UI](https://github.com/luckylca/react-native-hyper-ui) and [Liquid Glass](https://github.com/luckylca/react-native-liquid-glass). `.gitmodules` uses these HTTPS remotes. A fresh checkout can use `git clone --recurse-submodules` or the setup script below. `COMPONENT_SOURCE_ROOT` remains an optional local clone-source override; ordinary clones do not need it. Preserve existing component metadata and branches when updating pins.
 
 ## Setup
 
@@ -33,13 +33,13 @@ run time through `src/ui/` and implements no visual language itself.
 
 ```
 NewHu ──> src/ui/ (adapter) ──┬──> react-native-hyper-ui
-                              └──> @newhu/react-native-liquid-glass
+                              └──> react-native-liquid-glass
 ```
 
 Rules that keep the graph acyclic:
 
 - `react-native-hyper-ui` must never depend on, import, or re-export
-  `@newhu/react-native-liquid-glass`, and vice versa. Each package's
+  `react-native-liquid-glass`, and vice versa. Each package's
   `tests/independence.test.ts` enforces this by scanning its own source and
   manifest.
 - There is no third shared framework package. Shared *pure* logic (a spring
@@ -117,7 +117,7 @@ which package is mounted. Library code stays in src; lib output is generated and
 ```sh
 cd NewHu/project/react-native-liquid-glass
 git switch main
-git switch -c feature/my-renderer-change
+git switch -c codex/my-renderer-change
 # edit src/ or android-core/; run independent tests and native demo
 npm run typecheck
 npm test
@@ -125,9 +125,9 @@ cd example/android-native
 ./gradlew :liquidglass-core:assembleDebug :app:assembleDebug
 ```
 
-The native demo wrapper and Gradle settings are self-contained; no NewHu application or Expo is required for the native demo. To benchmark the intended device, set ADB_SERIAL explicitly. For JS development, use the consuming NewHu root npm installation or install standalone dependencies in the library. Hyper UI can resolve the private Glass peer from its sibling checkout using `npm install --no-save --package-lock=false ../react-native-liquid-glass`.
+The native demo wrapper and Gradle settings are self-contained; no NewHu application or Expo is required for the native demo. To benchmark the intended device, set ADB_SERIAL explicitly. For JS development, use the consuming NewHu root npm installation or install standalone dependencies in the library. Each library installs and verifies its own dependencies; neither library requires the other.
 
-Commit changes in the component repository, then explicitly update NewHu's pinned commit with `git add project/react-native-liquid-glass` and commit at NewHu root. Review and merge changes within the component repository before changing the application's pins. If a hosted origin is configured later, publish the referenced component commit before sharing the app pin.
+Commit changes in the component repository, then explicitly update NewHu's pinned commit with `git add project/react-native-liquid-glass` and commit at NewHu root. Review and merge changes within the component repository before changing the application's pins. Push the referenced component commit to its hosted origin before pushing the application pin.
 
 ## Branches and archived research
 

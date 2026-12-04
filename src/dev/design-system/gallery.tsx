@@ -7,8 +7,8 @@ import {
     NumberWheel, PreferenceGroup, ProgressIndicator, ReferenceTabBar,
     SearchBar, SegmentedControl, SettingsPage, Slider, Snackbar, Switch,
     Text, Toast, useTheme,
-} from '@newhu/react-native-liquid-glass';
-import type { GlassQuality } from '@newhu/react-native-liquid-glass';
+} from 'react-native-liquid-glass';
+import type { GlassQuality } from 'react-native-liquid-glass';
 import {
     BACKGROUND_LABELS, REFERENCE_KEYS, REFERENCE_LABELS, StageChip,
     type PreviewBackground, type ReferenceKey,
@@ -212,7 +212,7 @@ export function DesignSystemGallery({
                 ) },
             ]}
             footer={<Text type="footnote2" style={{ padding: 24, textAlign: 'center' }}>
-                @newhu/react-native-liquid-glass · 公共组件预览
+                react-native-liquid-glass · 公共组件预览
             </Text>}
             overlays={<>
                 <Dialog visible={dialogOpen} onClose={() => setDialogOpen(false)} title="组件库对话框"

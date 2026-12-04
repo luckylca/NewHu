@@ -1,8 +1,8 @@
 import {
     liquidGlassDarkTheme,
     liquidGlassLightTheme,
-} from '@newhu/react-native-liquid-glass';
-import type { GlassTokens } from '@newhu/react-native-liquid-glass';
+} from 'react-native-liquid-glass';
+import type { GlassTokens } from 'react-native-liquid-glass';
 import { resolveHyperTheme } from 'react-native-hyper-ui';
 
 import type { AppThemeName } from './types';

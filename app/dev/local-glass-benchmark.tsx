@@ -3,7 +3,7 @@ import { CommentInteractionHost } from '@/src/components/CommentInteractionHost'
 import { CommentItem } from '@/src/components/CommentItem';
 import type { CommentViewModel } from '@/src/components/CommentItem';
 import { useSettingStore } from '@/src/stores/useSettingStore';
-import { getGlassRuntime, getLocalGlassTelemetry, setGlassRuntime, setLiquidGlassPerformanceTelemetryEnabled, setLocalGlassHardwareLayerExperimentEnabled, setLocalGlassTelemetryEnabled, setLocalGlassVisibleItemCount } from '@newhu/react-native-liquid-glass';
+import { getGlassRuntime, getLocalGlassTelemetry, setGlassRuntime, setLiquidGlassPerformanceTelemetryEnabled, setLocalGlassHardwareLayerExperimentEnabled, setLocalGlassTelemetryEnabled, setLocalGlassVisibleItemCount } from 'react-native-liquid-glass';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';

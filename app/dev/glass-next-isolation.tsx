@@ -23,8 +23,8 @@ import {
     getLiquidGlassPerformanceStats,
     setLiquidGlassPerformanceTelemetryEnabled,
     useLiquidGlassTheme,
-} from '@newhu/react-native-liquid-glass';
-import type { GlassTokens } from '@newhu/react-native-liquid-glass';
+} from 'react-native-liquid-glass';
+import type { GlassTokens } from 'react-native-liquid-glass';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';

@@ -3,8 +3,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$root"
 # Existing local component repositories already contain the pinned commits.
-# A new checkout can use the original local working repositories as clone sources,
-# or hosted URLs after they have been configured in .gitmodules.
+# New checkouts use the hosted URLs in .gitmodules. COMPONENT_SOURCE_ROOT
+# optionally selects an existing local checkout as the clone source.
 for lib in react-native-liquid-glass react-native-hyper-ui; do
     path="project/$lib"
     pinned="$(git ls-files -s -- "$path" | awk '$1 == "160000" { print $2 }')"
