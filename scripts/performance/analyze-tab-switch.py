@@ -27,7 +27,7 @@ def main():
         WHERE name='MountItemDispatcher::mountViews mountItems to execute'
         OR name LIKE 'SurfaceMountingManager::createViewUnsafe(%' ORDER BY ts;""")
     frames = analysis.query(args.trace_processor, case, 'frames', analysis.FRAME_PRESENTATIONS_SQL.replace(
-        'com.newhu.liquidglassdemo.MainActivity', 'com.anonymous.NewHu.MainActivity'))
+        'io.github.luckylca.liquidglass.showcase.MainActivity', 'com.anonymous.NewHu.MainActivity'))
     errors = analysis.query(args.trace_processor, case, 'trace-errors',
         "SELECT name,value FROM stats WHERE severity='error' AND value>0;")
     unresolved = sum(row['present_ns'] in ('', '[NULL]') and row['present_type'] != 'Dropped Frame'

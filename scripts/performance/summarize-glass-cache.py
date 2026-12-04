@@ -16,7 +16,7 @@ from pathlib import Path
 def summarize(rows: list[dict[str, str]]) -> dict[str, object]:
     values: dict[str, list[float]] = {}
     for row in rows:
-        name = row.get("name", "").removeprefix("NewHuGlass.")
+        name = row.get("name", "").removeprefix("LiquidGlass.")
         try:
             val = float(row["value"])
         except (TypeError, ValueError):

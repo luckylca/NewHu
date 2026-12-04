@@ -87,11 +87,11 @@ def main():
     range_tracks = defaultdict(list)
     for row in counters:
         name = row.get("name", "")
-        if re.fullmatch(r"NewHuGlass\.[^.]+\.scrollY", name) and row.get("ts", "").isdigit():
+        if re.fullmatch(r"LiquidGlass\.[^.]+\.scrollY", name) and row.get("ts", "").isdigit():
             scroll_tracks[name].append(row)
-        if re.fullmatch(r"NewHuGlass\.[^.]+\.scrollTarget\d+\.[^.]+\.scrollY", name) and row.get("ts", "").isdigit():
+        if re.fullmatch(r"LiquidGlass\.[^.]+\.scrollTarget\d+\.[^.]+\.scrollY", name) and row.get("ts", "").isdigit():
             target_scroll_tracks[name].append(row)
-        if re.fullmatch(r"NewHuGlass\.[^.]+\.scrollRangeY", name) and row.get("ts", "").isdigit():
+        if re.fullmatch(r"LiquidGlass\.[^.]+\.scrollRangeY", name) and row.get("ts", "").isdigit():
             range_tracks[name].append(row)
     if target_scroll_tracks:
         scroll_track_name = max(
@@ -173,7 +173,7 @@ def main():
         for row in rows:
             name = row.get("name", "")
             # Normalize the generated trace track prefix and retain the actual
-            # operation name (for example NewHuGlass#Provider.dispatchDraw).
+            # operation name (for example LiquidGlass#Provider.dispatchDraw).
             counts[name] += 1
             if row.get("dur", "").isdigit():
                 durations[name].append(int(row["dur"]) / 1e6)

@@ -13,7 +13,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { AppState, Platform, StatusBar, View } from 'react-native';
+import { AppState, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initializeDatabase } from '@/src/db/database';
@@ -24,7 +24,6 @@ import { useNetworkStore } from '@/src/stores/useNetworkStore';
 import { useUserStore } from '@/src/stores/useUserStore';
 import { recoverSyncingActions } from '@/src/db/repositories/outboxRepository';
 import { getApiInstance } from '@/src/api/ZhihuApi';
-import { resolveAdapter } from '@/src/ui/registry';
 
 type RouteTransitionNavigation = {
 	isFocused: () => boolean;
@@ -94,22 +93,13 @@ function FocusedRouteExtras() {
 void SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 180, fade: true });
 
-// Pick the Android glass engine before any route/provider mounts. Switching
-// theme families must not swap the native surface component tree at runtime.
-// The engine belongs to the optical family, so ask its adapter for it.
-if (Platform.OS === 'android') resolveAdapter('liquidGlass').optical?.route.setEngine('core');
-
 export default function RootLayout() {
 	// The runtime is resolved before the provider tree so the root itself can
-	// pick the appearance, the route base colour and the native engine.
+	// pick the appearance and the route base colour.
 	const uiRuntime = useUIRuntimeValue();
 	const uiTheme = uiRuntime.theme;
 	const reducedMotion = useReducedMotionPreference();
-	React.useLayoutEffect(() => {
-		if (Platform.OS !== 'android') {
-			uiRuntime.adapter.optical?.route.setEngine(uiTheme.name === 'liquidGlass' ? 'core' : 'legacy');
-		}
-	}, [uiRuntime.adapter, uiTheme.name]);
+
 	const networkStatus = useNetworkStore((state) => state.status);
 	const consentHydrated = useStoreHydrated(useConsentStore);
 	const userHydrated = useStoreHydrated(useUserStore);

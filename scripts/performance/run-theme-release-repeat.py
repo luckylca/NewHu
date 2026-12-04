@@ -18,19 +18,19 @@ SOURCES = [
     "project/react-native-hyper-ui/src/theme/liquidGlass.ts",
     "project/react-native-hyper-ui/src/components/Switch.tsx",
     "project/react-native-hyper-ui/src/components/Slider.tsx",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/GlassMaterial.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/geometry/G2RoundedRectangle.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceParityGlassShader.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceBackdropBlurShader.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/internal/GlassViewRenderer.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/GlassViewController.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/LiquidGlassProviderLayout.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/GlassBackdropCoordinator.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/BackdropRecorder.kt",
-    "project/react-native-liquid-glass/android/src/main/java/expo/modules/newhuliquidglass/ExpoGlassProviderCoreView.kt",
-    "project/react-native-liquid-glass/android/src/main/java/expo/modules/newhuliquidglass/ExpoGlassSurfaceCoreView.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/telemetry/LiquidGlassTrace.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/telemetry/LiquidGlassPerfTelemetry.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/GlassMaterial.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/geometry/G2RoundedRectangle.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/shader/ReferenceParityGlassShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/shader/ReferenceBackdropBlurShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/internal/GlassViewRenderer.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/GlassViewController.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/LiquidGlassProviderLayout.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/GlassBackdropCoordinator.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/BackdropRecorder.kt",
+    "project/react-native-liquid-glass/android/src/main/java/expo/modules/liquidglass/GlassCaptureView.kt",
+    "project/react-native-liquid-glass/android/src/main/java/expo/modules/liquidglass/GlassSurfaceView.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/telemetry/LiquidGlassTrace.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/telemetry/LiquidGlassPerfTelemetry.kt",
     "project/react-native-liquid-glass/src/GlassSurface.tsx",
     "project/react-native-liquid-glass/src/GlassTabBar.tsx",
     "project/react-native-liquid-glass/src/nativeGlassViews.ts",
@@ -309,10 +309,10 @@ def main():
     subprocess.run(ADB + ["pull", f"/data/misc/perfetto-traces/{trace_name}", str(out / "frame-timeline.pftrace")], check=True, timeout=90)
     subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-comments-trace.py"), str(out)], check=True,
                    stdout=(out / "analyzer-console.txt").open("w"), timeout=120)
-    sql = "select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
+    sql = "select ct.name,c.ts,c.value from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'LiquidGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') order by c.ts"
     with (out / "liquid-glass-counters.csv").open("w") as f:
         subprocess.run([str(TP), "-Q", sql, str(out / "frame-timeline.pftrace")], check=True, stdout=f, stderr=subprocess.DEVNULL, timeout=180)
-    sql_summary = "select ct.name,round(min(c.value),3) min_value,round(max(c.value),3) max_value,count(*) samples from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'NewHuGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') group by ct.name order by ct.name"
+    sql_summary = "select ct.name,round(min(c.value),3) min_value,round(max(c.value),3) max_value,count(*) samples from counter c join counter_track ct on ct.id=c.track_id where ct.name like 'LiquidGlass.%' and (ct.name like '%frameScrollY' or ct.name like '%scrollY' or ct.name like '%scrollRangeY' or ct.name like '%drawPath' or ct.name like '%drawCaptureModeHash' or ct.name like '%scrollActive' or ct.name like '%consumerRefreshPending' or ct.name like '%sourceRecordCauseCount' or ct.name like '%sourceRecordRequestIssued' or ct.name like '%recordWindowElapsedNs' or ct.name like '%vtoTrackedMovement' or ct.name like '%vtoConsumerCount' or ct.name like '%vtoExternalScrollActive' or ct.name like '%consumerInvalidateCount' or ct.name like '%recordOnlyConsumerInvalidateCount' or ct.name like '%touch%') group by ct.name order by ct.name"
     with (out / "liquid-glass-counter-summary.csv").open("w") as f:
         subprocess.run([str(TP), "-Q", sql_summary, str(out / "frame-timeline.pftrace")], check=True, stdout=f, stderr=subprocess.DEVNULL, timeout=180)
     subprocess.run(["python3", str(ROOT / "scripts/performance/analyze-posttouch-windows.py"), str(out)], check=True,

@@ -343,7 +343,7 @@ export default function PerformanceBenchmark() {
 
     useEffect(() => {
         const restoreEngine = previousGlassEngine.current;
-        setGlassNativeEngine(engine === 'core' ? 'core' : 'legacy');
+        setGlassNativeEngine('core');
         return () => setGlassNativeEngine(restoreEngine);
     }, [engine]);
 

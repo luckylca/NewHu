@@ -74,7 +74,7 @@ def main():
     args = parser.parse_args()
     if args.repeats < 3:
         parser.error("at least three repetitions are required")
-    package = "com.anonymous.NewHu" if args.host == "newhu" else "com.newhu.liquidglassdemo"
+    package = "com.anonymous.NewHu" if args.host == "newhu" else "io.github.luckylca.liquidglass.showcase"
     routes = args.routes.split(",")
     allowed = {"settings": "设置", "themeSet": "主题设置", "home": "知乎推荐"} if args.host == "newhu" else {"more-controls": "More Controls"}
     if any(route not in allowed for route in routes):
@@ -124,7 +124,7 @@ def main():
     if installed_hash != apk_hash:
         raise RuntimeError("Installed APK hash differs")
     previous = {key: shell("settings", "get", "global", key)
-                for key in ("newhu_glass_telemetry", "newhu_glass_detailed_trace")}
+                for key in ("liquid_glass_telemetry", "liquid_glass_detailed_trace")}
     screen_size = shell("wm", "size")
     screen_w, screen_h = map(int, re.findall(r"(\d+)x(\d+)", screen_size)[-1])
     start_x = args.start_x if args.start_x is not None else round(screen_w * .02)
@@ -141,8 +141,8 @@ def main():
     module_spec.loader.exec_module(analysis)
     results = []
     try:
-        shell("settings", "put", "global", "newhu_glass_telemetry", "1")
-        shell("settings", "put", "global", "newhu_glass_detailed_trace", "0")
+        shell("settings", "put", "global", "liquid_glass_telemetry", "1")
+        shell("settings", "put", "global", "liquid_glass_detailed_trace", "0")
         for route in routes:
             for repeat in range(1, args.repeats + 1):
                 case = out / f"{route}-{repeat}"
@@ -205,12 +205,12 @@ data_sources {{ config {{ name: "android.surfaceflinger.frametimeline" }} }}
                     "pid": pid, "valid_pid": same_pid, "distance": args.distance, "duration_ms": args.gesture_ms,
                     "from": [start_x, start_y], "to": [start_x, start_y - args.distance]}, indent=2))
                 frames = analysis.query(args.trace_processor, case, "frames", analysis.FRAME_PRESENTATIONS_SQL.replace(
-                    "com.newhu.liquidglassdemo.MainActivity", f"{package}.MainActivity"))
+                    "io.github.luckylca.liquidglass.showcase.MainActivity", f"{package}.MainActivity"))
                 unresolved = sum(row["present_ns"] in ("", "[NULL]") and row["present_type"] != "Dropped Frame" for row in frames)
                 frames = [row for row in frames if row["present_ns"] not in ("", "[NULL]")]
                 offsets = analysis.query(args.trace_processor, case, "offsets", '''SELECT t.name,c.ts,c.value
                   FROM counter c JOIN counter_track t ON t.id=c.track_id
-                  WHERE t.name LIKE 'NewHu.EffectiveScroll.%.nativeOffsetY' ORDER BY c.ts;''')
+                  WHERE t.name LIKE 'LiquidGlass.EffectiveScroll.%.nativeOffsetY' ORDER BY c.ts;''')
                 tracks = {}
                 for row in offsets:
                     tracks.setdefault(row["name"], []).append(row)

@@ -27,14 +27,14 @@ PRESETS = {
 }
 SOURCE_FILES = (
     "app/dev/glass-reference-parity.tsx",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceParityGlassShader.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/shader/ReferenceBackdropBlurShader.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/rendering/GlassSurfaceRenderer.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/optics/GlassOpticsShader.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/optics/GlassUniformBinder.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/GlassViewController.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/backdrop/internal/GlassViewRenderer.kt",
-    "project/react-native-liquid-glass/android-core/src/main/java/com/newhu/liquidglass/core/geometry/G2RoundedRectangle.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/shader/ReferenceParityGlassShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/shader/ReferenceBackdropBlurShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/rendering/GlassSurfaceRenderer.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/optics/GlassOpticsShader.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/optics/GlassUniformBinder.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/GlassViewController.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/backdrop/internal/GlassViewRenderer.kt",
+    "project/react-native-liquid-glass/android-core/src/main/java/io/github/luckylca/liquidglass/core/geometry/G2RoundedRectangle.kt",
     "project/react-native-liquid-glass/src/GlassSurface.tsx",
 )
 

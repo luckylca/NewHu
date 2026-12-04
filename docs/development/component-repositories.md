@@ -23,7 +23,7 @@ npm ci
 npm run check
 ```
 
-NewHu postinstall applies the Glass-owned legacy patch stack and builds Glass before Hyper UI.
+NewHu postinstall builds Glass before Hyper UI. The glass package includes its native renderer and requires no dependency patching.
 
 ## Dependency direction
 
@@ -67,7 +67,7 @@ remounts across six switches.
 An inactive scope publishes nothing and records nothing. Its cost is a
 passthrough component, and the window still has exactly one recorder. Consequence
 worth knowing: with HyperOS active, `dumpsys activity top` reports **zero**
-`ExpoGlassProviderCoreView` nodes, so there is no idle root-level recording.
+`GlassCaptureView` nodes, so there is no idle root-level recording.
 
 ### Painting a backdrop is not recording one
 

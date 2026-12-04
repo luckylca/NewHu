@@ -343,7 +343,7 @@ export interface AppOpticalDiagnostics {
 }
 
 /** The native engine implementations a diagnostic run can select. */
-export type AppGlassEngine = 'core' | 'legacy';
+export type AppGlassEngine = 'core';
 
 /**
  * A layer placed above page content that still exposes the family's optical

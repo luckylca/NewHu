@@ -104,8 +104,7 @@ export default function LocalGlassBenchmark() {
     });
     useEffect(() => {
         const restore = previous.current;
-        const requestedRuntime = params.engine ?? params.renderer;
-        setGlassRuntime({ engine: requestedRuntime === 'core' ? 'core' : 'legacy' });
+        setGlassRuntime({ engine: 'core' });
         setThemeName(targetThemeName);
         setWallpaperUri(null);
         setMode(scene === 'card' ? 'card' : scene === 'waterfall' ? 'waterfall' : 'normal');

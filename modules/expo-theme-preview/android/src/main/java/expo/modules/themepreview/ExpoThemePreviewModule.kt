@@ -8,9 +8,9 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
-import com.newhu.liquidglass.local.LocalGlassRuntimeShaderPool
-import com.newhu.liquidglass.local.LocalGlassShader
-import com.newhu.liquidglass.local.RuntimeShaderBridge
+import io.github.luckylca.liquidglass.local.LocalGlassRuntimeShaderPool
+import io.github.luckylca.liquidglass.local.LocalGlassShader
+import io.github.luckylca.liquidglass.local.RuntimeShaderBridge
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
