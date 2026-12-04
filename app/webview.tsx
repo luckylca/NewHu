@@ -4,13 +4,42 @@ import { WebView } from 'react-native-webview';
 import type { WebViewNavigation } from 'react-native-webview';
 import { getCookieHeader } from 'expo-cookie-storage';
 import { useUserStore } from '@/src/stores/useUserStore';
-import { PageContent, PageScaffold, TopAppBar } from '@/src/ui';
+import { PageScaffold, TopAppBar, usePageContentInset } from '@/src/ui';
 import { Text } from '@/src/ui/primitives';
 import { useTheme } from '@/src/ui/theme';
 import { router } from 'expo-router';
 import { getApiInstance } from '@/src/api/ZhihuApi';
 import ProgressIndicator from '@/src/components/ProgressIndicator';
 import { getCookieValue } from '@/src/utils/cookieHeader';
+import { buildZhihuLoginAppearance } from '@/src/utils/zhihuLoginAppearance';
+
+function LoginBrowser({ source, onNavigationStateChange }: { source: { uri: string }; onNavigationStateChange: (state: WebViewNavigation) => void }) {
+    const theme = useTheme();
+    const topInset = usePageContentInset();
+    const webView = useRef<WebView>(null);
+    const appearance = useMemo(() => buildZhihuLoginAppearance({
+        topInset,
+        foreground: theme.colors.onGlass,
+        secondary: theme.colors.onGlassSecondary,
+        primary: theme.colors.primary,
+        divider: theme.colors.dividerLine,
+        dark: theme.dark,
+    }), [topInset, theme.colors.onGlass, theme.colors.onGlassSecondary, theme.colors.primary, theme.colors.dividerLine, theme.dark]);
+    useEffect(() => { webView.current?.injectJavaScript(appearance); }, [appearance]);
+    return (
+        <WebView
+            ref={webView}
+            source={source}
+            style={{ flex: 1, backgroundColor: 'transparent' }}
+            incognito
+            userAgent="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.181 Mobile Safari/537.36"
+            injectedJavaScriptBeforeContentLoaded={appearance}
+            injectedJavaScript={appearance}
+            onNavigationStateChange={onNavigationStateChange}
+        />
+    );
+}
+
 const ZhihuLoginWebView = () => {
 
     const login = useUserStore((state) => state.login);
@@ -83,15 +112,7 @@ const ZhihuLoginWebView = () => {
                     <Text type="body1" style={{ marginTop: theme.spacing.sm, color: theme.colors.onPrimary }}>{statusText}</Text>
                 </View>
             </Modal>
-            <PageContent style={{ flex: 1 }}>
-                <WebView
-                    source={source}
-                    style={{ flex: 1 }}
-                    incognito={true} // 使用隐身模式，确保不使用之前的 Cookie
-                    userAgent="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/88.0.4324.181 Mobile Safari/537.36" // 建议固定 UA
-                    onNavigationStateChange={handleNavigationStateChange}
-                />
-            </PageContent>
+            <LoginBrowser source={source} onNavigationStateChange={handleNavigationStateChange} />
         </PageScaffold>
     );
 };
